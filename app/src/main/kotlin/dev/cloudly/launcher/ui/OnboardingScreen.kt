@@ -3,6 +3,7 @@ package dev.cloudly.launcher.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,13 +24,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +58,8 @@ import dev.cloudly.launcher.data.AppIcon
 import dev.cloudly.launcher.data.AppRepository
 import dev.cloudly.launcher.data.IconCache
 import dev.cloudly.launcher.notifications.MiniNotificationListener
+import dev.cloudly.launcher.settings.AutoDpiConfigurator
+import dev.cloudly.launcher.settings.LauncherLayoutMode
 import dev.cloudly.launcher.settings.LauncherSettings
 import dev.cloudly.launcher.settings.SettingsRepository
 
@@ -70,9 +74,12 @@ fun OnboardingScreen(
     onRequestDefault: () -> Unit,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     var step by rememberSaveable { mutableStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf(settings.favoriteKeys) }
+    var layoutMode by rememberSaveable { mutableStateOf(settings.launcherLayoutMode) }
+    var autoDpi by rememberSaveable { mutableStateOf(settings.autoDpiEnabled) }
     val filtered = remember(apps, query) {
         if (query.isBlank()) apps
         else apps.filter { it.label.contains(query, ignoreCase = true) }
@@ -90,7 +97,17 @@ fun OnboardingScreen(
         ) {
             when (step) {
                 0 -> WelcomeStep(onStart = { step = 1 })
-                1 -> FavoritesStep(
+                1 -> LayoutStep(
+                    selected = layoutMode,
+                    onSelect = { layoutMode = it },
+                    onContinue = { step = 2 },
+                )
+                2 -> DpiStep(
+                    description = AutoDpiConfigurator.describe(configuration),
+                    onAuto = { autoDpi = true; step = 3 },
+                    onManual = { autoDpi = false; step = 3 },
+                )
+                else -> FavoritesPermissionsStep(
                     apps = filtered,
                     allApps = apps,
                     query = query,
@@ -99,22 +116,21 @@ fun OnboardingScreen(
                     repository = repository,
                     iconCache = iconCache,
                     iconPack = settings.iconPackPackage,
-                    onToggle = { key ->
-                        selected = if (key in selected) selected - key else selected + key
-                    },
-                    onContinue = { step = 2 },
-                )
-                else -> PermissionsStep(
                     isDefaultLauncher = isDefaultLauncher,
                     notificationsGranted = MiniNotificationListener.isAccessGranted(context),
                     onRequestDefault = onRequestDefault,
                     onRequestNotifications = { MiniNotificationListener.requestAccess(context) },
+                    onToggle = { key ->
+                        selected = if (key in selected) selected - key else selected + key
+                    },
                     onFinish = {
                         settingsRepository.save(
                             settings.copy(
                                 onboardingCompleted = true,
                                 favoriteKeys = selected.toList(),
                                 favoritesInitialized = true,
+                                launcherLayoutMode = layoutMode,
+                                autoDpiEnabled = autoDpi,
                             )
                         )
                     },
@@ -149,11 +165,28 @@ private fun WelcomeStep(onStart: () -> Unit) {
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "100% Offline · Zero Internet · Zero Anúncios",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            )
+        }
         Text(
             "Criado por GustaKingGusta",
             color = MaterialTheme.colorScheme.primary,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 10.dp),
         )
         Spacer(Modifier.height(36.dp))
         Button(
@@ -167,7 +200,221 @@ private fun WelcomeStep(onStart: () -> Unit) {
 }
 
 @Composable
-private fun FavoritesStep(
+private fun LayoutStep(
+    selected: LauncherLayoutMode,
+    onSelect: (LauncherLayoutMode) -> Unit,
+    onContinue: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Escolha o estilo do launcher",
+            color = Color.White,
+            fontSize = 25.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Dá para trocar depois nas Configurações.",
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(20.dp))
+        LauncherLayoutMode.entries.forEach { mode ->
+            val active = mode == selected
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color(0xFF0E0E11))
+                    .border(
+                        1.dp,
+                        if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.08f),
+                        RoundedCornerShape(24.dp),
+                    )
+                    .clickable { onSelect(mode) }
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        mode.label,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (active) {
+                        Text(
+                            "✓",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Text(
+                    mode.description,
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                LayoutIllustration(mode)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Button(
+            onClick = onContinue,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Continuar", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun LayoutIllustration(mode: LauncherLayoutMode) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.Black.copy(alpha = 0.35f))
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .width(56.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.White.copy(alpha = 0.85f))
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(3) {
+                    Box(
+                        Modifier
+                            .size(16.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                    )
+                }
+            }
+        }
+        if (mode == LauncherLayoutMode.SUPERNOVA) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                repeat(2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(4) {
+                            Box(
+                                Modifier
+                                    .size(10.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(Color.White.copy(alpha = 0.55f))
+                            )
+                        }
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color.White.copy(alpha = 0.2f))
+                )
+            }
+        } else {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                repeat(6) { index ->
+                    Box(
+                        Modifier
+                            .width((18 + index * 3).dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color.White.copy(alpha = 0.5f))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DpiStep(
+    description: String,
+    onAuto: () -> Unit,
+    onManual: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            "Ajuste automático para a sua tela",
+            color = Color.White,
+            fontSize = 25.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            description,
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = onAuto,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                "Ativar Modo Auto DPI (Recomendado)",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Ajusta tamanhos e espaçamentos automaticamente para o seu aparelho.",
+            color = Color.White.copy(alpha = 0.5f),
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Personalizar Manualmente Depois",
+            color = Color.White.copy(alpha = 0.75f),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.07f))
+                .clickable(onClick = onManual)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun FavoritesPermissionsStep(
     apps: List<AppEntry>,
     allApps: List<AppEntry>,
     query: String,
@@ -176,24 +423,28 @@ private fun FavoritesStep(
     repository: AppRepository,
     iconCache: IconCache,
     iconPack: String?,
+    isDefaultLauncher: Boolean,
+    notificationsGranted: Boolean,
+    onRequestDefault: () -> Unit,
+    onRequestNotifications: () -> Unit,
     onToggle: (String) -> Unit,
-    onContinue: () -> Unit,
+    onFinish: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
-            "Escolha seus apps essenciais",
+            "Apps favoritos e permissões",
             color = Color.White,
-            fontSize = 25.sp,
+            fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "Eles ficam na Home, logo abaixo do relógio.",
+            "Escolha o essencial e ative o MiniUI.",
             color = Color.White.copy(alpha = 0.55f),
             fontSize = 13.sp,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         TextField(
             value = query,
             onValueChange = onQuery,
@@ -208,7 +459,6 @@ private fun FavoritesStep(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f)) {
             items(apps, key = { it.key }) { entry ->
                 val checked = selected.contains(entry.key)
@@ -217,15 +467,15 @@ private fun FavoritesStep(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable { onToggle(entry.key) }
-                        .padding(horizontal = 8.dp, vertical = 9.dp),
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppIcon(entry, repository, iconCache, 40.dp, iconPack = iconPack)
+                    AppIcon(entry, repository, iconCache, 36.dp, iconPack = iconPack)
                     Spacer(Modifier.width(14.dp))
                     Text(
                         text = entry.label,
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -233,7 +483,25 @@ private fun FavoritesStep(
                     Text(
                         text = if (checked) "★" else "☆",
                         color = if (checked) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.35f),
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
+                    )
+                }
+            }
+            item(key = "permissions") {
+                Column {
+                    Spacer(Modifier.height(10.dp))
+                    PermissionCard(
+                        title = "Definir MiniUI como Launcher Padrão",
+                        subtitle = if (isDefaultLauncher) "Já está ativo" else "Toque para escolher o MiniUI",
+                        active = isDefaultLauncher,
+                        onClick = onRequestDefault,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PermissionCard(
+                        title = "Ativar Notificações e Player de Mídia",
+                        subtitle = if (notificationsGranted) "Permissão concedida" else "Opcional, mas melhora a experiência",
+                        active = notificationsGranted,
+                        onClick = onRequestNotifications,
                     )
                 }
             }
@@ -242,7 +510,7 @@ private fun FavoritesStep(
             Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF0E0E11), RoundedCornerShape(24.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -261,73 +529,24 @@ private fun FavoritesStep(
                     )
                 }
                 entries.forEach { entry ->
-                    AppIcon(entry, repository, iconCache, 30.dp, iconPack = iconPack)
+                    AppIcon(entry, repository, iconCache, 28.dp, iconPack = iconPack)
                 }
             }
             Spacer(Modifier.width(10.dp))
-            Button(onClick = onContinue, shape = RoundedCornerShape(50)) {
+            Button(
+                onClick = onFinish,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            ) {
                 Text(
-                    "Continuar (${selected.size} selecionados)",
+                    "Entrar no MiniUI",
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
-    }
-}
-
-@Composable
-private fun PermissionsStep(
-    isDefaultLauncher: Boolean,
-    notificationsGranted: Boolean,
-    onRequestDefault: () -> Unit,
-    onRequestNotifications: () -> Unit,
-    onFinish: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "Ative o MiniUI",
-            color = Color.White,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Dois toques e ele vira a sua tela inicial.",
-            color = Color.White.copy(alpha = 0.55f),
-            fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(20.dp))
-        PermissionCard(
-            title = "Definir MiniUI como Launcher Padrão",
-            subtitle = if (isDefaultLauncher) "Já está ativo" else "Toque para escolher o MiniUI",
-            active = isDefaultLauncher,
-            onClick = onRequestDefault,
-        )
-        Spacer(Modifier.height(10.dp))
-        PermissionCard(
-            title = "Ativar Notificações e Player de Mídia",
-            subtitle = if (notificationsGranted) "Permissão concedida" else "Opcional, mas melhora a experiência",
-            active = notificationsGranted,
-            onClick = onRequestNotifications,
-        )
-        Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onFinish,
-            shape = RoundedCornerShape(50),
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        ) {
-            Text(
-                "Entrar no MiniUI",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -358,7 +577,12 @@ private fun PermissionCard(
             Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(18.dp))
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            null,
+            tint = Color.White.copy(alpha = 0.35f),
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -369,7 +593,7 @@ private fun StepDots(step: Int) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(3) { index ->
+        repeat(4) { index ->
             Box(
                 Modifier
                     .padding(horizontal = 4.dp)

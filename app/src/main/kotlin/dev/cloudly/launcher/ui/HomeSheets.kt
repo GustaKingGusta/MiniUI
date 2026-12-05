@@ -358,6 +358,7 @@ fun HomeEditSheet(
     onCustomizeClock: () -> Unit,
     onAppearance: () -> Unit,
     onWallpaper: () -> Unit,
+    onAddWidget: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -387,6 +388,10 @@ fun HomeEditSheet(
             SheetAction(icon = Icons.Rounded.Info, title = "Papel de Parede do Sistema") {
                 onDismiss()
                 onWallpaper()
+            }
+            SheetAction(icon = MiniIcons.Widgets, title = "Adicionar Widget") {
+                onDismiss()
+                onAddWidget()
             }
         }
     }

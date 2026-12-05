@@ -302,7 +302,7 @@ internal fun CreatorCard(
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("MiniUI v1.2", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("MiniUI v1.3", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Criado por GustaKingGusta", color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
             }
         }
@@ -343,7 +343,7 @@ internal fun CreatorFooter() {
             .padding(top = 28.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("MiniUI v1.2", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+        Text("MiniUI v1.3", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
         Text("Criado por GustaKingGusta", color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp)
     }
 }

@@ -29,6 +29,7 @@ data class AppEntry(
     val activityName: String,
     val firstLetter: Char,
     val isSystem: Boolean,
+    val category: Int = 0,
 )
 
 @Immutable
@@ -101,6 +102,7 @@ class AppRepository(private val context: Context) {
                     activityName = info.name,
                     firstLetter = normalized.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#',
                     isSystem = (info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    category = info.applicationInfo.category,
                 )
             }.distinctBy { it.key }.sortedBy { normalizeForSort(it.label).lowercase() }
         }

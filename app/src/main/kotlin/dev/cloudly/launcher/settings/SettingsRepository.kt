@@ -48,6 +48,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
 private object Keys {
     val onboarding = booleanPreferencesKey("onboarding_completed")
+    val layoutMode = stringPreferencesKey("layout_mode")
+    val autoDpi = booleanPreferencesKey("auto_dpi")
     val homeMode = stringPreferencesKey("home_mode")
     val clockStyle = stringPreferencesKey("clock_style")
     val clockSize = floatPreferencesKey("clock_size")
@@ -74,12 +76,21 @@ private object Keys {
     val favoritesAlignment = stringPreferencesKey("favorites_alignment")
     val favoritesTopOffset = intPreferencesKey("favorites_top_offset")
     val favoritesSpacing = intPreferencesKey("favorites_spacing")
+    val favoritesMargin = intPreferencesKey("favorites_margin")
+    val favoritesLabelGap = intPreferencesKey("favorites_label_gap")
+    val favoritesLayout = stringPreferencesKey("favorites_layout")
     val verticalOffset = intPreferencesKey("vertical_offset")
     val listSpacing = intPreferencesKey("list_spacing")
     val listFontSize = intPreferencesKey("list_font_size")
     val alphabetAtRest = booleanPreferencesKey("alphabet_at_rest")
+    val alphabetPosition = stringPreferencesKey("alphabet_position")
     val alphabetHeight = floatPreferencesKey("alphabet_height")
     val alphabetOffset = intPreferencesKey("alphabet_offset")
+    val alphabetHpad = intPreferencesKey("alphabet_hpad")
+    val alphabetFontSize = floatPreferencesKey("alphabet_font_size")
+    val alphabetFontWeight = intPreferencesKey("alphabet_font_weight")
+    val alphabetBubbleSize = intPreferencesKey("alphabet_bubble_size")
+    val alphabetBubbleShape = stringPreferencesKey("alphabet_bubble_shape")
     val waveIntensity = floatPreferencesKey("wave_intensity")
     val springStyle = stringPreferencesKey("spring_style")
     val haptics = booleanPreferencesKey("haptics")
@@ -91,6 +102,24 @@ private object Keys {
     val doubleTap = stringPreferencesKey("double_tap")
     val mediaPlayer = booleanPreferencesKey("media_player")
     val notificationPreviews = booleanPreferencesKey("notification_previews")
+    val snColumns = intPreferencesKey("sn_columns")
+    val snRows = intPreferencesKey("sn_rows")
+    val snPages = intPreferencesKey("sn_pages")
+    val snSubgrid = booleanPreferencesKey("sn_subgrid")
+    val snShowLabels = booleanPreferencesKey("sn_show_labels")
+    val snLabelSize = floatPreferencesKey("sn_label_size")
+    val snLabelColor = longPreferencesKey("sn_label_color")
+    val snDockEnabled = booleanPreferencesKey("sn_dock_enabled")
+    val snDockColumns = intPreferencesKey("sn_dock_columns")
+    val snDockPages = intPreferencesKey("sn_dock_pages")
+    val snDockStyle = stringPreferencesKey("sn_dock_style")
+    val snDrawerColumns = intPreferencesKey("sn_drawer_columns")
+    val snDrawerList = booleanPreferencesKey("sn_drawer_list")
+    val snDrawerCategories = booleanPreferencesKey("sn_drawer_categories")
+    val snTransition = stringPreferencesKey("sn_transition")
+    val snGridKeys = stringPreferencesKey("sn_grid_keys")
+    val dockKeys = stringPreferencesKey("dock_keys")
+    val placedWidgets = stringPreferencesKey("placed_widgets")
     val favoriteKeys = stringPreferencesKey("favorite_keys")
     val favoritesInitialized = booleanPreferencesKey("favorites_initialized")
     val hiddenApps = stringSetPreferencesKey("hidden_apps")
@@ -109,6 +138,8 @@ private inline fun <reified T : Enum<T>> Preferences.enumOr(key: Preferences.Key
 
 private fun Preferences.toSettings(): LauncherSettings = LauncherSettings(
     onboardingCompleted = this[Keys.onboarding] ?: false,
+    launcherLayoutMode = enumOr(Keys.layoutMode, LauncherLayoutMode.VERTICAL),
+    autoDpiEnabled = this[Keys.autoDpi] ?: true,
     homeMode = enumOr(Keys.homeMode, HomeMode.FAVORITES),
     clockStyle = enumOr(Keys.clockStyle, ClockStyle.STACKED_BOLD),
     clockSizeSp = this[Keys.clockSize] ?: 76f,
@@ -135,12 +166,21 @@ private fun Preferences.toSettings(): LauncherSettings = LauncherSettings(
     favoritesAlignment = enumOr(Keys.favoritesAlignment, FavoritesAlignment.START),
     favoritesTopOffsetDp = this[Keys.favoritesTopOffset] ?: 0,
     favoritesSpacingDp = this[Keys.favoritesSpacing] ?: 16,
+    favoritesHorizontalMarginDp = this[Keys.favoritesMargin] ?: 28,
+    favoritesIconLabelGapDp = this[Keys.favoritesLabelGap] ?: 4,
+    favoritesLayoutStyle = enumOr(Keys.favoritesLayout, FavoritesLayoutStyle.VERTICAL_LIST),
     homeVerticalOffsetDp = this[Keys.verticalOffset] ?: 0,
     listSpacingDp = this[Keys.listSpacing] ?: 4,
     listFontSizeSp = this[Keys.listFontSize] ?: 19,
     showAlphabetAtRest = this[Keys.alphabetAtRest] ?: true,
+    alphabetPosition = enumOr(Keys.alphabetPosition, AlphabetPosition.RIGHT),
     alphabetHeightPercent = this[Keys.alphabetHeight] ?: 0.74f,
     alphabetVerticalOffsetDp = this[Keys.alphabetOffset] ?: 0,
+    alphabetHorizontalPaddingDp = this[Keys.alphabetHpad] ?: 6,
+    alphabetFontSizeSp = this[Keys.alphabetFontSize] ?: 0f,
+    alphabetFontWeight = this[Keys.alphabetFontWeight] ?: 700,
+    alphabetBubbleSizeDp = this[Keys.alphabetBubbleSize] ?: 48,
+    alphabetBubbleShape = enumOr(Keys.alphabetBubbleShape, AlphabetBubbleShape.CIRCLE),
     waveIntensity = this[Keys.waveIntensity] ?: 1f,
     springStyle = enumOr(Keys.springStyle, SpringStyle.NIAGARA),
     hapticsEnabled = this[Keys.haptics] ?: true,
@@ -148,10 +188,28 @@ private fun Preferences.toSettings(): LauncherSettings = LauncherSettings(
     buttonStyle = enumOr(Keys.buttonStyle, ButtonStyle.HIDDEN),
     showSignatureOnHome = this[Keys.signature] ?: false,
     gestureSwipeDown = enumOr(Keys.swipeDown, GestureAction.OPEN_NOTIFICATIONS),
-    gestureSwipeUp = enumOr(Keys.swipeUp, GestureAction.OPEN_SEARCH),
+    gestureSwipeUp = enumOr(Keys.swipeUp, GestureAction.OPEN_DRAWER),
     gestureDoubleTap = enumOr(Keys.doubleTap, GestureAction.LOCK_SCREEN),
     mediaPlayerEnabled = this[Keys.mediaPlayer] ?: true,
     notificationPreviews = this[Keys.notificationPreviews] ?: false,
+    supernovaColumns = this[Keys.snColumns] ?: 4,
+    supernovaRows = this[Keys.snRows] ?: 6,
+    supernovaPageCount = this[Keys.snPages] ?: 1,
+    supernovaSubgrid = this[Keys.snSubgrid] ?: false,
+    supernovaShowLabels = this[Keys.snShowLabels] ?: true,
+    supernovaLabelFontSizeSp = this[Keys.snLabelSize] ?: 12f,
+    supernovaLabelColorArgb = this[Keys.snLabelColor] ?: 0xFFFFFFFFL,
+    supernovaDockEnabled = this[Keys.snDockEnabled] ?: true,
+    supernovaDockColumns = this[Keys.snDockColumns] ?: 5,
+    supernovaDockPages = this[Keys.snDockPages] ?: 1,
+    supernovaDockStyle = enumOr(Keys.snDockStyle, DockStyle.PILL_GLASS),
+    supernovaDrawerColumns = this[Keys.snDrawerColumns] ?: 4,
+    supernovaDrawerListMode = this[Keys.snDrawerList] ?: false,
+    supernovaDrawerCategories = this[Keys.snDrawerCategories] ?: true,
+    supernovaPageTransition = enumOr(Keys.snTransition, PageTransitionEffect.SLIDE),
+    supernovaGridKeys = (this[Keys.snGridKeys] ?: "").split('\u0001').filter { it.isNotBlank() },
+    dockKeys = (this[Keys.dockKeys] ?: "").split('\u0001').filter { it.isNotBlank() },
+    placedWidgets = decodeWidgets(this[Keys.placedWidgets]),
     favoriteKeys = (this[Keys.favoriteKeys] ?: "").split('\u0001').filter { it.isNotBlank() },
     favoritesInitialized = this[Keys.favoritesInitialized] ?: false,
     hiddenApps = this[Keys.hiddenApps] ?: emptySet(),
@@ -165,6 +223,8 @@ private fun Preferences.toSettings(): LauncherSettings = LauncherSettings(
 
 private fun androidx.datastore.preferences.core.MutablePreferences.fromSettings(value: LauncherSettings) {
     this[Keys.onboarding] = value.onboardingCompleted
+    this[Keys.layoutMode] = value.launcherLayoutMode.name
+    this[Keys.autoDpi] = value.autoDpiEnabled
     this[Keys.homeMode] = value.homeMode.name
     this[Keys.clockStyle] = value.clockStyle.name
     this[Keys.clockSize] = value.clockSizeSp
@@ -191,12 +251,21 @@ private fun androidx.datastore.preferences.core.MutablePreferences.fromSettings(
     this[Keys.favoritesAlignment] = value.favoritesAlignment.name
     this[Keys.favoritesTopOffset] = value.favoritesTopOffsetDp
     this[Keys.favoritesSpacing] = value.favoritesSpacingDp
+    this[Keys.favoritesMargin] = value.favoritesHorizontalMarginDp
+    this[Keys.favoritesLabelGap] = value.favoritesIconLabelGapDp
+    this[Keys.favoritesLayout] = value.favoritesLayoutStyle.name
     this[Keys.verticalOffset] = value.homeVerticalOffsetDp
     this[Keys.listSpacing] = value.listSpacingDp
     this[Keys.listFontSize] = value.listFontSizeSp
     this[Keys.alphabetAtRest] = value.showAlphabetAtRest
+    this[Keys.alphabetPosition] = value.alphabetPosition.name
     this[Keys.alphabetHeight] = value.alphabetHeightPercent
     this[Keys.alphabetOffset] = value.alphabetVerticalOffsetDp
+    this[Keys.alphabetHpad] = value.alphabetHorizontalPaddingDp
+    this[Keys.alphabetFontSize] = value.alphabetFontSizeSp
+    this[Keys.alphabetFontWeight] = value.alphabetFontWeight
+    this[Keys.alphabetBubbleSize] = value.alphabetBubbleSizeDp
+    this[Keys.alphabetBubbleShape] = value.alphabetBubbleShape.name
     this[Keys.waveIntensity] = value.waveIntensity
     this[Keys.springStyle] = value.springStyle.name
     this[Keys.haptics] = value.hapticsEnabled
@@ -208,6 +277,24 @@ private fun androidx.datastore.preferences.core.MutablePreferences.fromSettings(
     this[Keys.doubleTap] = value.gestureDoubleTap.name
     this[Keys.mediaPlayer] = value.mediaPlayerEnabled
     this[Keys.notificationPreviews] = value.notificationPreviews
+    this[Keys.snColumns] = value.supernovaColumns
+    this[Keys.snRows] = value.supernovaRows
+    this[Keys.snPages] = value.supernovaPageCount
+    this[Keys.snSubgrid] = value.supernovaSubgrid
+    this[Keys.snShowLabels] = value.supernovaShowLabels
+    this[Keys.snLabelSize] = value.supernovaLabelFontSizeSp
+    this[Keys.snLabelColor] = value.supernovaLabelColorArgb
+    this[Keys.snDockEnabled] = value.supernovaDockEnabled
+    this[Keys.snDockColumns] = value.supernovaDockColumns
+    this[Keys.snDockPages] = value.supernovaDockPages
+    this[Keys.snDockStyle] = value.supernovaDockStyle.name
+    this[Keys.snDrawerColumns] = value.supernovaDrawerColumns
+    this[Keys.snDrawerList] = value.supernovaDrawerListMode
+    this[Keys.snDrawerCategories] = value.supernovaDrawerCategories
+    this[Keys.snTransition] = value.supernovaPageTransition.name
+    this[Keys.snGridKeys] = value.supernovaGridKeys.joinToString("\u0001")
+    this[Keys.dockKeys] = value.dockKeys.joinToString("\u0001")
+    this[Keys.placedWidgets] = encodeWidgets(value.placedWidgets)
     this[Keys.favoriteKeys] = value.favoriteKeys.joinToString("\u0001")
     this[Keys.favoritesInitialized] = value.favoritesInitialized
     this[Keys.hiddenApps] = value.hiddenApps
@@ -261,6 +348,53 @@ internal fun encodeFolders(folders: List<FavoriteFolder>): String {
             JSONObject().apply {
                 put("name", folder.name)
                 put("keys", JSONArray(folder.keys))
+            }
+        )
+    }
+    return array.toString()
+}
+
+internal fun decodeWidgets(raw: String?): List<dev.cloudly.launcher.widgets.PlacedWidget> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching {
+        val array = JSONArray(raw)
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(
+                    dev.cloudly.launcher.widgets.PlacedWidget(
+                        appWidgetId = item.getInt("appWidgetId"),
+                        providerPackage = item.getString("providerPackage"),
+                        providerClass = item.getString("providerClass"),
+                        layoutMode = item.optString("layoutMode", "VERTICAL"),
+                        page = item.optInt("page", 0),
+                        cellX = item.optInt("cellX", 0),
+                        cellY = item.optInt("cellY", 0),
+                        spanX = item.optInt("spanX", 4),
+                        spanY = item.optInt("spanY", 2),
+                        heightDp = item.optInt("heightDp", 160),
+                    )
+                )
+            }
+        }
+    }.getOrDefault(emptyList())
+}
+
+internal fun encodeWidgets(widgets: List<dev.cloudly.launcher.widgets.PlacedWidget>): String {
+    val array = JSONArray()
+    widgets.forEach { widget ->
+        array.put(
+            JSONObject().apply {
+                put("appWidgetId", widget.appWidgetId)
+                put("providerPackage", widget.providerPackage)
+                put("providerClass", widget.providerClass)
+                put("layoutMode", widget.layoutMode)
+                put("page", widget.page)
+                put("cellX", widget.cellX)
+                put("cellY", widget.cellY)
+                put("spanX", widget.spanX)
+                put("spanY", widget.spanY)
+                put("heightDp", widget.heightDp)
             }
         )
     }

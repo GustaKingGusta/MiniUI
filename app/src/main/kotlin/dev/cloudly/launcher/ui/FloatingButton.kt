@@ -22,7 +22,7 @@ import dev.cloudly.launcher.settings.ButtonStyle
 @Composable
 fun LauncherButton(
     style: ButtonStyle,
-    onSearch: () -> Unit,
+    onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (style == ButtonStyle.HIDDEN) return
@@ -33,7 +33,7 @@ fun LauncherButton(
             .background(Color.Black.copy(alpha = 0.35f))
             .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
             .pointerInput(style) {
-                detectTapGestures(onTap = { onSearch() })
+                detectTapGestures(onTap = { onOpenDrawer() })
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -43,22 +43,6 @@ fun LauncherButton(
                     color = Color.White,
                     radius = size.minDimension / 2f - 1.dp.toPx(),
                     style = Stroke(width = 1.6.dp.toPx()),
-                )
-            }
-            ButtonStyle.SEARCH -> Canvas(Modifier.size(20.dp)) {
-                val stroke = 1.6.dp.toPx()
-                drawCircle(
-                    color = Color.White,
-                    radius = size.minDimension * 0.32f,
-                    center = Offset(size.width * 0.42f, size.height * 0.42f),
-                    style = Stroke(width = stroke),
-                )
-                drawLine(
-                    color = Color.White,
-                    start = Offset(size.width * 0.64f, size.height * 0.64f),
-                    end = Offset(size.width * 0.92f, size.height * 0.92f),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
                 )
             }
             ButtonStyle.HIDDEN -> Unit

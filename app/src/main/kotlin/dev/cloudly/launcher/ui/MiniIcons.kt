@@ -83,24 +83,16 @@ object MiniIcons {
         }
     }
 
-    val Calculator: ImageVector by lazy {
-        icon("Calculator") {
+    val Widgets: ImageVector by lazy {
+        icon("Widgets") {
             addPath(
                 pathData = PathData {
-                    moveTo(5.5f, 2.5f); lineTo(18.5f, 2.5f); lineTo(18.5f, 21.5f); lineTo(5.5f, 21.5f); close()
-                    moveTo(7.6f, 4.8f); lineTo(7.6f, 8.8f); lineTo(16.4f, 8.8f); lineTo(16.4f, 4.8f); close()
-                    circle(9f, 12.4f, 1.15f)
-                    circle(12f, 12.4f, 1.15f)
-                    circle(15f, 12.4f, 1.15f)
-                    circle(9f, 15.6f, 1.15f)
-                    circle(12f, 15.6f, 1.15f)
-                    circle(15f, 15.6f, 1.15f)
-                    circle(9f, 18.8f, 1.15f)
-                    circle(12f, 18.8f, 1.15f)
-                    circle(15f, 18.8f, 1.15f)
+                    moveTo(3.5f, 3.5f); lineTo(10.5f, 3.5f); lineTo(10.5f, 10.5f); lineTo(3.5f, 10.5f); close()
+                    moveTo(13.5f, 3.5f); lineTo(20.5f, 3.5f); lineTo(20.5f, 10.5f); lineTo(13.5f, 10.5f); close()
+                    moveTo(3.5f, 13.5f); lineTo(10.5f, 13.5f); lineTo(10.5f, 20.5f); lineTo(3.5f, 20.5f); close()
+                    circle(17f, 17f, 3.6f)
                 },
                 fill = SolidColor(Color.Black),
-                pathFillType = PathFillType.EvenOdd,
             )
         }
     }

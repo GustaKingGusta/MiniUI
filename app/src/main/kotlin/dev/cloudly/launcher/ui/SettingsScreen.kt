@@ -77,16 +77,23 @@ import dev.cloudly.launcher.data.IconCache
 import dev.cloudly.launcher.data.IconPack
 import dev.cloudly.launcher.data.IconPackManager
 import dev.cloudly.launcher.notifications.MiniNotificationListener
+import dev.cloudly.launcher.settings.AlphabetBubbleShape
+import dev.cloudly.launcher.settings.AlphabetPosition
+import dev.cloudly.launcher.settings.AutoDpiConfigurator
 import dev.cloudly.launcher.settings.ButtonStyle
 import dev.cloudly.launcher.settings.ClockAlignment
 import dev.cloudly.launcher.settings.ClockStyle
+import dev.cloudly.launcher.settings.DockStyle
 import dev.cloudly.launcher.settings.FavoriteFolder
 import dev.cloudly.launcher.settings.FavoritesAlignment
+import dev.cloudly.launcher.settings.FavoritesLayoutStyle
 import dev.cloudly.launcher.settings.FontChoice
 import dev.cloudly.launcher.settings.GestureAction
 import dev.cloudly.launcher.settings.HomeMode
 import dev.cloudly.launcher.settings.IconShape
+import dev.cloudly.launcher.settings.LauncherLayoutMode
 import dev.cloudly.launcher.settings.LauncherSettings
+import dev.cloudly.launcher.settings.PageTransitionEffect
 import dev.cloudly.launcher.settings.SettingsBackup
 import dev.cloudly.launcher.settings.SettingsRepository
 import dev.cloudly.launcher.settings.SpringStyle
@@ -104,6 +111,7 @@ private enum class SettingsCategory(
     CLOCK("Relógio, Mídia & Notificações", "Estilo, tamanho, cores e player", MiniIcons.Clock),
     APPEARANCE("Aparência, Fontes & Ícones", "Tema, fontes, icon packs e cores", MiniIcons.Palette),
     ALPHABET("Alfabeto & Gestos", "Onda, posição, física e gestos", MiniIcons.Alphabet),
+    SUPERNOVA("Supernova (Grade & Dock)", "Páginas, grade, dock e gaveta", MiniIcons.Widgets),
     APPS("Apps Ocultos & Personalização", "Ocultar, renomear e modo consciente", Icons.AutoMirrored.Rounded.List),
     ABOUT("Backup, Apresentação & Sobre", "Exportar, importar e onboarding", Icons.Rounded.Info),
 }
@@ -158,6 +166,8 @@ fun SettingsScreen(
     var fontTarget by remember { mutableStateOf<FontTarget?>(null) }
     var folderEditor by remember { mutableStateOf<FavoriteFolder?>(null) }
     var createFolder by remember { mutableStateOf(false) }
+    var showLauncherSwitcher by remember { mutableStateOf(false) }
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val installedPacks by produceState(initialValue = emptyList<IconPack>()) {
         value = withContext(Dispatchers.IO) { IconPackManager.installedPacks(context) }
     }
@@ -230,6 +240,21 @@ fun SettingsScreen(
     fun LazyListScope.categoryItems(cat: SettingsCategory, fullQuery: String) {
         when (cat) {
             SettingsCategory.HOME -> {
+                if (matchesQuery(fullQuery, "Estilo do launcher")) item {
+                    SettingsChoice(
+                        "Estilo do launcher",
+                        LauncherLayoutMode.entries,
+                        preview.launcherLayoutMode,
+                        fullQuery,
+                        { it.label },
+                    ) { value -> update { it.copy(launcherLayoutMode = value) } }
+                }
+                if (matchesQuery(fullQuery, "Modo Auto DPI")) item {
+                    AutoDpiCard(
+                        enabled = preview.autoDpiEnabled,
+                        description = AutoDpiConfigurator.describe(configuration),
+                    ) { value -> update { it.copy(autoDpiEnabled = value) } }
+                }
                 if (matchesQuery(fullQuery, "Modo da Home")) item {
                     SettingsChoice("Modo da Home", HomeMode.entries, preview.homeMode, fullQuery, { it.label }) {
                         value -> update { it.copy(homeMode = value) }
@@ -257,10 +282,39 @@ fun SettingsScreen(
                     SettingsSlider(
                         "Espaçamento entre favoritos",
                         preview.favoritesSpacingDp.toFloat(),
-                        8f..32f,
+                        4f..48f,
                         fullQuery,
                         { "${it.toInt()}dp" },
-                    ) { value -> update { it.copy(favoritesSpacingDp = value.toInt()) } }
+                    ) { value ->
+                        update { it.copy(favoritesSpacingDp = value.toInt(), autoDpiEnabled = false) }
+                    }
+                }
+                if (matchesQuery(fullQuery, "Margem horizontal dos favoritos")) item {
+                    SettingsSlider(
+                        "Margem horizontal dos favoritos",
+                        preview.favoritesHorizontalMarginDp.toFloat(),
+                        12f..64f,
+                        fullQuery,
+                        { "${it.toInt()}dp" },
+                    ) { value -> update { it.copy(favoritesHorizontalMarginDp = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Distância ícone e nome")) item {
+                    SettingsSlider(
+                        "Distância ícone e nome",
+                        preview.favoritesIconLabelGapDp.toFloat(),
+                        2f..20f,
+                        fullQuery,
+                        { "${it.toInt()}dp" },
+                    ) { value -> update { it.copy(favoritesIconLabelGapDp = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Estilo dos favoritos")) item {
+                    SettingsChoice(
+                        "Estilo dos favoritos",
+                        FavoritesLayoutStyle.entries,
+                        preview.favoritesLayoutStyle,
+                        fullQuery,
+                        { it.label },
+                    ) { value -> update { it.copy(favoritesLayoutStyle = value) } }
                 }
                 if (matchesQuery(fullQuery, "Mostrar nomes ao lado dos favoritos")) item {
                     SettingsToggle(
@@ -294,7 +348,7 @@ fun SettingsScreen(
                 }
                 if (matchesQuery(fullQuery, "Tamanho do relógio")) item {
                     SettingsSlider("Tamanho do relógio", preview.clockSizeSp, 44f..96f, fullQuery, { "${it.toInt()}sp" }) {
-                        value -> update { it.copy(clockSizeSp = value) }
+                        value -> update { it.copy(clockSizeSp = value, autoDpiEnabled = false) }
                     }
                 }
                 if (matchesQuery(fullQuery, "Alinhamento do relógio")) item {
@@ -365,6 +419,12 @@ fun SettingsScreen(
                 }
             }
             SettingsCategory.APPEARANCE -> {
+                if (matchesQuery(fullQuery, "Modo Auto DPI")) item {
+                    AutoDpiCard(
+                        enabled = preview.autoDpiEnabled,
+                        description = AutoDpiConfigurator.describe(configuration),
+                    ) { value -> update { it.copy(autoDpiEnabled = value) } }
+                }
                 if (matchesQuery(fullQuery, "Presets")) item {
                     PresetsCarousel(onApply = { preset ->
                         update {
@@ -455,7 +515,9 @@ fun SettingsScreen(
                         36f..64f,
                         fullQuery,
                         { "${it.toInt()}dp" },
-                    ) { value -> update { it.copy(favoriteIconSizeDp = value.toInt()) } }
+                    ) { value ->
+                        update { it.copy(favoriteIconSizeDp = value.toInt(), autoDpiEnabled = false) }
+                    }
                 }
                 if (matchesQuery(fullQuery, "Ícones da lista")) item {
                     SettingsSlider(
@@ -495,14 +557,70 @@ fun SettingsScreen(
                 }
             }
             SettingsCategory.ALPHABET -> {
+                if (matchesQuery(fullQuery, "Posição do alfabeto")) item {
+                    SettingsChoice(
+                        "Posição do alfabeto",
+                        AlphabetPosition.entries,
+                        preview.alphabetPosition,
+                        fullQuery,
+                        { it.label },
+                    ) { value -> update { it.copy(alphabetPosition = value) } }
+                }
                 if (matchesQuery(fullQuery, "Altura da barra do alfabeto")) item {
                     SettingsSlider(
                         "Altura da barra do alfabeto",
                         preview.alphabetHeightPercent,
-                        0.40f..0.92f,
+                        0.35f..0.95f,
                         fullQuery,
                         { "${(it * 100).toInt()}%" },
-                    ) { value -> update { it.copy(alphabetHeightPercent = value) } }
+                    ) { value ->
+                        update { it.copy(alphabetHeightPercent = value, autoDpiEnabled = false) }
+                    }
+                }
+                if (matchesQuery(fullQuery, "Tamanho da fonte das letras")) item {
+                    SettingsSlider(
+                        "Tamanho da fonte das letras",
+                        preview.alphabetFontSizeSp,
+                        0f..18f,
+                        fullQuery,
+                        { if (it <= 0f) "Automático" else "${it.toInt()}sp" },
+                    ) { value -> update { it.copy(alphabetFontSizeSp = value) } }
+                }
+                if (matchesQuery(fullQuery, "Peso da fonte das letras")) item {
+                    SettingsChoice(
+                        "Peso da fonte das letras",
+                        listOf(400, 600, 700, 900),
+                        preview.alphabetFontWeight,
+                        fullQuery,
+                        { if (it == 400) "Regular" else if (it == 900) "Black" else it.toString() },
+                    ) { value -> update { it.copy(alphabetFontWeight = value) } }
+                }
+                if (matchesQuery(fullQuery, "Afastamento da borda")) item {
+                    SettingsSlider(
+                        "Afastamento da borda",
+                        preview.alphabetHorizontalPaddingDp.toFloat(),
+                        0f..24f,
+                        fullQuery,
+                        { "${it.toInt()}dp" },
+                    ) { value -> update { it.copy(alphabetHorizontalPaddingDp = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Tamanho da bolha")) item {
+                    SettingsSlider(
+                        "Tamanho da bolha",
+                        preview.alphabetBubbleSizeDp.toFloat(),
+                        36f..68f,
+                        fullQuery,
+                        { "${it.toInt()}dp" },
+                    ) { value -> update { it.copy(alphabetBubbleSizeDp = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Formato da bolha")) item {
+                    SettingsChoice(
+                        "Formato da bolha",
+                        AlphabetBubbleShape.entries,
+                        preview.alphabetBubbleShape,
+                        fullQuery,
+                        { it.label },
+                    ) { value -> update { it.copy(alphabetBubbleShape = value) } }
                 }
                 if (matchesQuery(fullQuery, "Posição vertical da barra do alfabeto")) item {
                     SettingsSlider(
@@ -577,6 +695,114 @@ fun SettingsScreen(
                     ) { value -> update { it.copy(gestureDoubleTap = value) } }
                 }
             }
+            SettingsCategory.SUPERNOVA -> {
+                if (matchesQuery(fullQuery, "Colunas da grade")) item {
+                    SettingsSlider(
+                        "Colunas da grade",
+                        preview.supernovaColumns.toFloat(),
+                        4f..7f,
+                        fullQuery,
+                        { "${it.toInt()}" },
+                    ) { value -> update { it.copy(supernovaColumns = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Linhas da grade")) item {
+                    SettingsSlider(
+                        "Linhas da grade",
+                        preview.supernovaRows.toFloat(),
+                        4f..8f,
+                        fullQuery,
+                        { "${it.toInt()}" },
+                    ) { value -> update { it.copy(supernovaRows = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Subgrade (meia célula)")) item {
+                    SettingsToggle("Subgrade (meia célula)", preview.supernovaSubgrid, fullQuery) { value ->
+                        update { it.copy(supernovaSubgrid = value) }
+                    }
+                }
+                if (matchesQuery(fullQuery, "Páginas da tela inicial")) item {
+                    SettingsSlider(
+                        "Páginas da tela inicial",
+                        preview.supernovaPageCount.toFloat(),
+                        1f..7f,
+                        fullQuery,
+                        { "${it.toInt()}" },
+                    ) { value -> update { it.copy(supernovaPageCount = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Transição de páginas")) item {
+                    SettingsChoice(
+                        "Transição de páginas",
+                        PageTransitionEffect.entries,
+                        preview.supernovaPageTransition,
+                        fullQuery,
+                        { it.label },
+                    ) { value -> update { it.copy(supernovaPageTransition = value) } }
+                }
+                if (matchesQuery(fullQuery, "Mostrar nomes na grade")) item {
+                    SettingsToggle("Mostrar nomes na grade", preview.supernovaShowLabels, fullQuery) { value ->
+                        update { it.copy(supernovaShowLabels = value) }
+                    }
+                }
+                if (matchesQuery(fullQuery, "Tamanho da fonte dos nomes")) item {
+                    SettingsSlider(
+                        "Tamanho da fonte dos nomes",
+                        preview.supernovaLabelFontSizeSp,
+                        9f..16f,
+                        fullQuery,
+                        { "${it.toInt()}sp" },
+                    ) { value -> update { it.copy(supernovaLabelFontSizeSp = value) } }
+                }
+                if (matchesQuery(fullQuery, "Dock inferior")) item {
+                    SettingsToggle("Dock inferior", preview.supernovaDockEnabled, fullQuery) { value ->
+                        update { it.copy(supernovaDockEnabled = value) }
+                    }
+                }
+                if (matchesQuery(fullQuery, "Estilo do dock")) item {
+                    SettingsChoice(
+                        "Estilo do dock",
+                        DockStyle.entries,
+                        preview.supernovaDockStyle,
+                        fullQuery,
+                        { it.label },
+                    ) { value -> update { it.copy(supernovaDockStyle = value) } }
+                }
+                if (matchesQuery(fullQuery, "Ícones no dock")) item {
+                    SettingsSlider(
+                        "Ícones no dock",
+                        preview.supernovaDockColumns.toFloat(),
+                        4f..7f,
+                        fullQuery,
+                        { "${it.toInt()}" },
+                    ) { value -> update { it.copy(supernovaDockColumns = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Páginas do dock")) item {
+                    SettingsSlider(
+                        "Páginas do dock",
+                        preview.supernovaDockPages.toFloat(),
+                        1f..3f,
+                        fullQuery,
+                        { "${it.toInt()}" },
+                    ) { value -> update { it.copy(supernovaDockPages = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Colunas da gaveta")) item {
+                    SettingsSlider(
+                        "Colunas da gaveta",
+                        preview.supernovaDrawerColumns.toFloat(),
+                        3f..6f,
+                        fullQuery,
+                        { "${it.toInt()}" },
+                    ) { value -> update { it.copy(supernovaDrawerColumns = value.toInt()) } }
+                }
+                if (matchesQuery(fullQuery, "Gaveta em lista A-Z")) item {
+                    SettingsToggle("Gaveta em lista A-Z", preview.supernovaDrawerListMode, fullQuery) { value ->
+                        update { it.copy(supernovaDrawerListMode = value) }
+                    }
+                }
+                if (matchesQuery(fullQuery, "Abas de categorias na gaveta")) item {
+                    SettingsToggle("Abas de categorias na gaveta", preview.supernovaDrawerCategories, fullQuery) { value ->
+                        update { it.copy(supernovaDrawerCategories = value) }
+                    }
+                }
+            }
             SettingsCategory.APPS -> {
                 if (matchesQuery(fullQuery, "Apps ocultos")) item {
                     SettingsAction(
@@ -639,6 +865,14 @@ fun SettingsScreen(
                         subtitle = if (isDefaultLauncher) "MiniUI já é a tela inicial"
                         else "Definir MiniUI como tela inicial",
                     ) { onRequestDefault() }
+                }
+                if (matchesQuery(fullQuery, "Trocar de Launcher")) item {
+                    SettingsAction(
+                        icon = Icons.Rounded.Home,
+                        title = "Trocar de Launcher / Voltar ao Padrão",
+                        query = fullQuery,
+                        subtitle = "Abrir o launcher original ou outro instalado",
+                    ) { showLauncherSwitcher = true }
                 }
             }
         }
@@ -772,6 +1006,10 @@ fun SettingsScreen(
             onDismiss = { showRename = false },
             onSave = { labels -> update { it.copy(customLabels = labels) } },
         )
+    }
+
+    if (showLauncherSwitcher) {
+        LauncherSwitcherDialog(onDismiss = { showLauncherSwitcher = false })
     }
 
     if (showIconPacks) {
@@ -1086,6 +1324,42 @@ private fun applyColor(
         ColorTarget.APP_LABEL -> settings.copy(appLabelColorArgb = argb)
         ColorTarget.ALPHABET -> settings.copy(alphabetColorArgb = argb)
         ColorTarget.ALPHABET_BUBBLE -> settings.copy(alphabetBubbleColorArgb = argb)
+    }
+}
+
+@Composable
+private fun AutoDpiCard(
+    enabled: Boolean,
+    description: String,
+    onToggle: (Boolean) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(CardBackground)
+            .border(1.dp, CardBorder, RoundedCornerShape(24.dp))
+            .clickable { onToggle(!enabled) }
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Modo Auto DPI",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(description, color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp)
+            }
+            Text(
+                if (enabled) "Ativado" else "Desativado",
+                color = if (enabled) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.4f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 

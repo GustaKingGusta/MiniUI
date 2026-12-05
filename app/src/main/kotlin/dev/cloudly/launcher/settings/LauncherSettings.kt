@@ -1,6 +1,12 @@
 package dev.cloudly.launcher.settings
 
 import androidx.compose.runtime.Immutable
+import dev.cloudly.launcher.widgets.PlacedWidget
+
+enum class LauncherLayoutMode(val label: String, val description: String) {
+    VERTICAL("Vertical", "Foco & fluidez"),
+    SUPERNOVA("Supernova", "Grade, dock e máxima customização"),
+}
 
 enum class HomeMode(val label: String) {
     FAVORITES("Favoritos minimalista"),
@@ -38,15 +44,15 @@ enum class SpringStyle(val label: String) {
 enum class ButtonStyle(val label: String) {
     HIDDEN("Oculto"),
     RING("Anel minimalista"),
-    SEARCH("Lupa fina"),
 }
 
 enum class GestureAction(val label: String) {
     DISABLED("Desativado"),
-    OPEN_SEARCH("Abrir busca"),
-    OPEN_NOTIFICATIONS("Abrir notificações"),
     OPEN_DRAWER("Abrir gaveta A-Z"),
+    OPEN_WIDGETS("Abrir widgets"),
+    OPEN_NOTIFICATIONS("Abrir notificações"),
     LOCK_SCREEN("Bloquear tela"),
+    SWITCH_LAUNCHER("Trocar de launcher"),
 }
 
 enum class FavoritesAlignment(val label: String) {
@@ -69,6 +75,37 @@ enum class FontChoice(val label: String) {
     CUSTOM("Fonte importada"),
 }
 
+enum class AlphabetPosition(val label: String) {
+    RIGHT("Direita"),
+    LEFT("Esquerda"),
+    HIDDEN("Oculto"),
+}
+
+enum class AlphabetBubbleShape(val label: String) {
+    CIRCLE("Círculo"),
+    PILL("Pílula"),
+    SQUIRCLE("Squircle"),
+}
+
+enum class FavoritesLayoutStyle(val label: String) {
+    VERTICAL_LIST("Lista vertical"),
+    COMPACT_GRID("Grade compacta"),
+    GLASS_PILLS("Pílulas translúcidas"),
+}
+
+enum class PageTransitionEffect(val label: String) {
+    SLIDE("Deslize suave"),
+    DEPTH("Profundidade"),
+    CARD("Cartão"),
+    CUBE("Cubo"),
+}
+
+enum class DockStyle(val label: String) {
+    TRANSPARENT("Transparente"),
+    PILL_GLASS("Pílula glassmorphism"),
+    FULL_WIDTH("Barra full-width"),
+}
+
 @Immutable
 data class FavoriteFolder(
     val name: String,
@@ -78,6 +115,8 @@ data class FavoriteFolder(
 @Immutable
 data class LauncherSettings(
     val onboardingCompleted: Boolean = false,
+    val launcherLayoutMode: LauncherLayoutMode = LauncherLayoutMode.VERTICAL,
+    val autoDpiEnabled: Boolean = true,
     val homeMode: HomeMode = HomeMode.FAVORITES,
     val clockStyle: ClockStyle = ClockStyle.STACKED_BOLD,
     val clockSizeSp: Float = 72f,
@@ -104,12 +143,21 @@ data class LauncherSettings(
     val favoritesAlignment: FavoritesAlignment = FavoritesAlignment.START,
     val favoritesTopOffsetDp: Int = 0,
     val favoritesSpacingDp: Int = 16,
+    val favoritesHorizontalMarginDp: Int = 28,
+    val favoritesIconLabelGapDp: Int = 4,
+    val favoritesLayoutStyle: FavoritesLayoutStyle = FavoritesLayoutStyle.VERTICAL_LIST,
     val homeVerticalOffsetDp: Int = 0,
     val listSpacingDp: Int = 6,
     val listFontSizeSp: Int = 17,
     val showAlphabetAtRest: Boolean = true,
+    val alphabetPosition: AlphabetPosition = AlphabetPosition.RIGHT,
     val alphabetHeightPercent: Float = 0.72f,
     val alphabetVerticalOffsetDp: Int = 24,
+    val alphabetHorizontalPaddingDp: Int = 6,
+    val alphabetFontSizeSp: Float = 0f,
+    val alphabetFontWeight: Int = 700,
+    val alphabetBubbleSizeDp: Int = 48,
+    val alphabetBubbleShape: AlphabetBubbleShape = AlphabetBubbleShape.CIRCLE,
     val waveIntensity: Float = 1f,
     val springStyle: SpringStyle = SpringStyle.NIAGARA,
     val hapticsEnabled: Boolean = true,
@@ -117,10 +165,28 @@ data class LauncherSettings(
     val buttonStyle: ButtonStyle = ButtonStyle.HIDDEN,
     val showSignatureOnHome: Boolean = false,
     val gestureSwipeDown: GestureAction = GestureAction.OPEN_NOTIFICATIONS,
-    val gestureSwipeUp: GestureAction = GestureAction.OPEN_SEARCH,
+    val gestureSwipeUp: GestureAction = GestureAction.OPEN_DRAWER,
     val gestureDoubleTap: GestureAction = GestureAction.LOCK_SCREEN,
     val mediaPlayerEnabled: Boolean = true,
     val notificationPreviews: Boolean = false,
+    val supernovaColumns: Int = 4,
+    val supernovaRows: Int = 6,
+    val supernovaPageCount: Int = 1,
+    val supernovaSubgrid: Boolean = false,
+    val supernovaShowLabels: Boolean = true,
+    val supernovaLabelFontSizeSp: Float = 12f,
+    val supernovaLabelColorArgb: Long = 0xFFFFFFFFL,
+    val supernovaDockEnabled: Boolean = true,
+    val supernovaDockColumns: Int = 5,
+    val supernovaDockPages: Int = 1,
+    val supernovaDockStyle: DockStyle = DockStyle.PILL_GLASS,
+    val supernovaDrawerColumns: Int = 4,
+    val supernovaDrawerListMode: Boolean = false,
+    val supernovaDrawerCategories: Boolean = true,
+    val supernovaPageTransition: PageTransitionEffect = PageTransitionEffect.SLIDE,
+    val supernovaGridKeys: List<String> = emptyList(),
+    val dockKeys: List<String> = emptyList(),
+    val placedWidgets: List<PlacedWidget> = emptyList(),
     val favoriteKeys: List<String> = emptyList(),
     val favoritesInitialized: Boolean = false,
     val hiddenApps: Set<String> = emptySet(),

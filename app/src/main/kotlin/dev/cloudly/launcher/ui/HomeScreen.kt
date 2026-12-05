@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -93,21 +94,29 @@ import dev.cloudly.launcher.data.AppEntry
 import dev.cloudly.launcher.data.AppIcon
 import dev.cloudly.launcher.data.AppRepository
 import dev.cloudly.launcher.data.IconCache
+import dev.cloudly.launcher.launcher.DefaultLauncherHelper
 import dev.cloudly.launcher.media.MediaControllerHelper
 import dev.cloudly.launcher.media.NowPlaying
 import dev.cloudly.launcher.notifications.MiniNotificationListener
 import dev.cloudly.launcher.s23.boostOnTouch
 import dev.cloudly.launcher.s23.systemGestureExclusion
+import dev.cloudly.launcher.settings.AlphabetPosition
 import dev.cloudly.launcher.settings.ClockStyle
 import dev.cloudly.launcher.settings.FavoriteFolder
 import dev.cloudly.launcher.settings.FavoritesAlignment
+import dev.cloudly.launcher.settings.FavoritesLayoutStyle
 import dev.cloudly.launcher.settings.FontChoice
 import dev.cloudly.launcher.settings.GestureAction
 import dev.cloudly.launcher.settings.HomeMode
 import dev.cloudly.launcher.settings.IconShape
+import dev.cloudly.launcher.settings.LauncherLayoutMode
 import dev.cloudly.launcher.settings.LauncherSettings
 import dev.cloudly.launcher.settings.SettingsRepository
 import dev.cloudly.launcher.settings.SpringStyle
+import dev.cloudly.launcher.settings.resolvedForDisplay
+import dev.cloudly.launcher.widgets.WidgetHostContainer
+import dev.cloudly.launcher.widgets.WidgetHostManager
+import dev.cloudly.launcher.widgets.WidgetPickerSheet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -139,6 +148,7 @@ fun LauncherScreen(
     onRequestDefaultLauncher: () -> Unit,
     isDefaultLauncher: Boolean,
     effectiveScrimAlpha: Float = 0f,
+    widgetHostManager: WidgetHostManager,
 ) {
     CompositionLocalProvider(LocalHapticsEnabled provides settings.hapticsEnabled) {
         LauncherScreenContent(
@@ -152,6 +162,7 @@ fun LauncherScreen(
             onRequestDefaultLauncher = onRequestDefaultLauncher,
             isDefaultLauncher = isDefaultLauncher,
             effectiveScrimAlpha = effectiveScrimAlpha,
+            widgetHostManager = widgetHostManager,
         )
     }
 }
@@ -168,6 +179,7 @@ private fun LauncherScreenContent(
     onRequestDefaultLauncher: () -> Unit,
     isDefaultLauncher: Boolean,
     effectiveScrimAlpha: Float,
+    widgetHostManager: WidgetHostManager,
 ) {
     if (!settings.onboardingCompleted) {
         OnboardingScreen(
@@ -178,6 +190,26 @@ private fun LauncherScreenContent(
             settingsRepository = settingsRepository,
             isDefaultLauncher = isDefaultLauncher,
             onRequestDefault = onRequestDefaultLauncher,
+        )
+        return
+    }
+
+    val configuration = LocalConfiguration.current
+    val ui = settings.resolvedForDisplay(configuration)
+    if (settings.launcherLayoutMode == LauncherLayoutMode.SUPERNOVA) {
+        SupernovaHomeScreen(
+            apps = apps,
+            repository = repository,
+            iconCache = iconCache,
+            settings = settings,
+            ui = ui,
+            settingsRepository = settingsRepository,
+            mediaHelper = mediaHelper,
+            onBoost = onBoost,
+            isDefaultLauncher = isDefaultLauncher,
+            onRequestDefaultLauncher = onRequestDefaultLauncher,
+            effectiveScrimAlpha = effectiveScrimAlpha,
+            widgetHostManager = widgetHostManager,
         )
         return
     }
@@ -231,8 +263,8 @@ private fun LauncherScreenContent(
     val drawerState = rememberLazyListState()
     var scrollJob by remember { mutableStateOf<Job?>(null) }
     var drawerOpen by rememberSaveable { mutableStateOf(settings.homeMode == HomeMode.LIST) }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var widgetPickerOpen by remember { mutableStateOf(false) }
     var settingsCategory by remember { mutableStateOf<String?>(null) }
     var appSheetEntry by remember { mutableStateOf<AppEntry?>(null) }
     var popupEntry by remember { mutableStateOf<AppEntry?>(null) }
@@ -296,7 +328,6 @@ private fun LauncherScreenContent(
 
     fun launchNow(entry: AppEntry) {
         if (repository.launch(entry)) {
-            searchOpen = false
             val counts = settings.launchCounts.toMutableMap()
             counts[entry.key] = (counts[entry.key] ?: 0) + 1
             val recents = (listOf(entry.key) + settings.recentApps.filterNot { it == entry.key })
@@ -316,10 +347,43 @@ private fun LauncherScreenContent(
     fun handleAction(action: GestureAction) {
         when (action) {
             GestureAction.DISABLED -> Unit
-            GestureAction.OPEN_SEARCH -> searchOpen = true
-            GestureAction.OPEN_NOTIFICATIONS -> openNotifications(context)
             GestureAction.OPEN_DRAWER -> drawerOpen = true
+            GestureAction.OPEN_WIDGETS -> widgetPickerOpen = true
+            GestureAction.OPEN_NOTIFICATIONS -> openNotifications(context)
             GestureAction.LOCK_SCREEN -> LockScreenAccessibilityService.lock(context)
+            GestureAction.SWITCH_LAUNCHER -> DefaultLauncherHelper.openSystemHomeChooser(context)
+        }
+    }
+
+    fun addWidget(widget: dev.cloudly.launcher.widgets.PlacedWidget) {
+        updateSettings { it.copy(placedWidgets = it.placedWidgets + widget) }
+    }
+
+    fun removeWidget(widget: dev.cloudly.launcher.widgets.PlacedWidget) {
+        widgetHostManager.remove(widget.appWidgetId)
+        updateSettings { s ->
+            s.copy(placedWidgets = s.placedWidgets.filterNot { it.appWidgetId == widget.appWidgetId })
+        }
+    }
+
+    fun resizeWidget(widget: dev.cloudly.launcher.widgets.PlacedWidget, heightDp: Int) {
+        updateSettings { s ->
+            s.copy(placedWidgets = s.placedWidgets.map {
+                if (it.appWidgetId == widget.appWidgetId) it.copy(heightDp = heightDp) else it
+            })
+        }
+    }
+
+    fun moveWidget(widget: dev.cloudly.launcher.widgets.PlacedWidget, delta: Int) {
+        updateSettings { s ->
+            val list = s.placedWidgets.toMutableList()
+            val index = list.indexOfFirst { it.appWidgetId == widget.appWidgetId }
+            val target = index + delta
+            if (index >= 0 && target in list.indices) {
+                val item = list.removeAt(index)
+                list.add(target, item)
+            }
+            s.copy(placedWidgets = list)
         }
     }
 
@@ -350,7 +414,7 @@ private fun LauncherScreenContent(
     )
 
     val anyOverlay = popupEntry != null || appSheetEntry != null || folderPopup != null ||
-        clockSheet || homeSheet || settingsOpen || searchOpen || drawerOpen
+        clockSheet || homeSheet || settingsOpen || drawerOpen || widgetPickerOpen
     BackHandler(enabled = anyOverlay) {
         when {
             popupEntry != null -> popupEntry = null
@@ -358,11 +422,11 @@ private fun LauncherScreenContent(
             folderPopup != null -> folderPopup = null
             clockSheet -> clockSheet = false
             homeSheet -> homeSheet = false
+            widgetPickerOpen -> widgetPickerOpen = false
             settingsOpen -> {
                 settingsOpen = false
                 settingsCategory = null
             }
-            searchOpen -> searchOpen = false
             drawerOpen -> drawerOpen = false
         }
     }
@@ -373,6 +437,7 @@ private fun LauncherScreenContent(
             .boostOnTouch(onBoost)
     ) {
         val thumbStart = maxHeight * 0.22f
+        val screenWidthDp = maxWidth.value.toInt()
         Box(
             Modifier
                 .fillMaxSize()
@@ -430,7 +495,7 @@ private fun LauncherScreenContent(
                 ) {
                     ClockText(
                         style = settings.clockStyle,
-                        sizeSp = settings.clockSizeSp,
+                        sizeSp = ui.clockSizeSp,
                         use24Hour = settings.use24Hour,
                         showDate = settings.showDate,
                         showBattery = settings.showBattery,
@@ -490,20 +555,14 @@ private fun LauncherScreenContent(
                         FavoritesAlignment.CENTER -> Alignment.CenterHorizontally
                         FavoritesAlignment.END -> Alignment.End
                     }
+                    val margin = ui.favoritesHorizontalMarginDp.dp
                     val pad = when (settings.favoritesAlignment) {
-                        FavoritesAlignment.START -> PaddingValues(start = 28.dp + startInset)
+                        FavoritesAlignment.START -> PaddingValues(start = margin + startInset)
                         FavoritesAlignment.CENTER -> PaddingValues(0.dp)
-                        FavoritesAlignment.END -> PaddingValues(end = 28.dp + endInset)
+                        FavoritesAlignment.END -> PaddingValues(end = margin + endInset)
                     }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(pad)
-                            .padding(top = settings.favoritesTopOffsetDp.dp),
-                        horizontalAlignment = horizontal,
-                        verticalArrangement = Arrangement.spacedBy(settings.favoritesSpacingDp.dp),
-                    ) {
-                        val renderedFolders = mutableSetOf<String>()
+                    val renderedFolders = mutableSetOf<String>()
+                    val favoriteItems: @Composable (Modifier) -> Unit = { itemModifier ->
                         favoriteEntries.forEach { entry ->
                             val folder = settings.folders.firstOrNull { entry.key in it.keys }
                             if (folder != null) {
@@ -515,8 +574,9 @@ private fun LauncherScreenContent(
                                         },
                                         repository = repository,
                                         iconCache = iconCache,
-                                        settings = settings,
+                                        settings = ui,
                                         labelStyle = appLabelStyle,
+                                        modifier = itemModifier,
                                         onClick = { folderPopup = folder },
                                     )
                                 }
@@ -525,8 +585,9 @@ private fun LauncherScreenContent(
                                     entry = entry,
                                     repository = repository,
                                     iconCache = iconCache,
-                                    settings = settings,
+                                    settings = ui,
                                     labelStyle = appLabelStyle,
+                                    modifier = itemModifier,
                                     notification = if (settings.notificationPreviews) {
                                         notifications[entry.packageName]
                                     } else {
@@ -537,6 +598,111 @@ private fun LauncherScreenContent(
                                     onLongPress = { appSheetEntry = entry },
                                 )
                             }
+                        }
+                    }
+                    when (settings.favoritesLayoutStyle) {
+                        FavoritesLayoutStyle.VERTICAL_LIST -> Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(pad)
+                                .padding(top = settings.favoritesTopOffsetDp.dp),
+                            horizontalAlignment = horizontal,
+                            verticalArrangement = Arrangement.spacedBy(ui.favoritesSpacingDp.dp),
+                        ) { favoriteItems(Modifier) }
+                        FavoritesLayoutStyle.COMPACT_GRID -> Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(pad)
+                                .padding(top = settings.favoritesTopOffsetDp.dp),
+                            horizontalAlignment = horizontal,
+                            verticalArrangement = Arrangement.spacedBy(ui.favoritesSpacingDp.dp),
+                        ) {
+                            favoriteEntries.chunked(3).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(ui.favoritesSpacingDp.dp)) {
+                                    row.forEach { entry ->
+                                        val folder = settings.folders.firstOrNull { entry.key in it.keys }
+                                        if (folder != null) {
+                                            if (renderedFolders.add(folder.name)) {
+                                                FolderFavorite(
+                                                    folder = folder,
+                                                    entries = folder.keys.mapNotNull { key ->
+                                                        visibleApps.firstOrNull { it.key == key }
+                                                    },
+                                                    repository = repository,
+                                                    iconCache = iconCache,
+                                                    settings = ui,
+                                                    labelStyle = appLabelStyle,
+                                                    onClick = { folderPopup = folder },
+                                                )
+                                            }
+                                        } else {
+                                            FavoriteIcon(
+                                                entry = entry,
+                                                repository = repository,
+                                                iconCache = iconCache,
+                                                settings = ui,
+                                                labelStyle = appLabelStyle,
+                                                notification = if (settings.notificationPreviews) {
+                                                    notifications[entry.packageName]
+                                                } else {
+                                                    null
+                                                },
+                                                onClick = { openApp(entry) },
+                                                onSwipeRight = { popupEntry = entry },
+                                                onLongPress = { appSheetEntry = entry },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        FavoritesLayoutStyle.GLASS_PILLS -> Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(pad)
+                                .padding(top = settings.favoritesTopOffsetDp.dp),
+                            horizontalAlignment = horizontal,
+                            verticalArrangement = Arrangement.spacedBy((ui.favoritesSpacingDp / 2).coerceAtLeast(4).dp),
+                        ) {
+                            favoriteEntries.forEach { entry ->
+                                GlassFavoritePill(
+                                    entry = entry,
+                                    label = settings.customLabels[entry.key] ?: entry.label,
+                                    repository = repository,
+                                    iconCache = iconCache,
+                                    settings = ui,
+                                    notification = if (settings.notificationPreviews) {
+                                        notifications[entry.packageName]
+                                    } else {
+                                        null
+                                    },
+                                    onClick = { openApp(entry) },
+                                    onLongPress = { appSheetEntry = entry },
+                                )
+                            }
+                        }
+                    }
+                }
+                val verticalWidgets = settings.placedWidgets.filter { it.layoutMode == "VERTICAL" }
+                if (verticalWidgets.isNotEmpty()) {
+                    val widthDp = (screenWidthDp - 56).coerceAtLeast(120)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 28.dp + startInset, end = 28.dp + endInset)
+                            .padding(top = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        verticalWidgets.forEach { widget ->
+                            WidgetHostContainer(
+                                widget = widget,
+                                hostManager = widgetHostManager,
+                                widthDp = widthDp,
+                                onRemove = { removeWidget(widget) },
+                                onResize = { height -> resizeWidget(widget, height) },
+                                onMoveUp = { moveWidget(widget, -1) },
+                                onMoveDown = { moveWidget(widget, 1) },
+                            )
                         }
                     }
                 }
@@ -594,7 +760,7 @@ private fun LauncherScreenContent(
                                     label = settings.customLabels[item.entry.key] ?: item.entry.label,
                                     repository = repository,
                                     iconCache = iconCache,
-                                    settings = settings,
+                                    settings = ui,
                                     labelStyle = appLabelStyle,
                                     onClick = { openApp(item.entry) },
                                     onLongClick = { appSheetEntry = item.entry },
@@ -642,36 +808,55 @@ private fun LauncherScreenContent(
                     .padding(bottom = bottomInset + 10.dp),
             )
         }
-        AlphabetWaveScrubber(
-            chars = scrubberChars,
-            intensity = settings.waveIntensity,
-            hapticsEnabled = settings.hapticsEnabled,
-            hideAtRest = !settings.showAlphabetAtRest,
-            textColor = Color(settings.alphabetColorArgb.toInt()),
-            bubbleColor = if (settings.alphabetBubbleColorArgb == Long.MIN_VALUE) {
-                null
-            } else {
-                Color(settings.alphabetBubbleColorArgb.toInt())
-            },
-            onBoost = onBoost,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = endInset)
-                .fillMaxHeight(settings.alphabetHeightPercent)
-                .offset(y = settings.alphabetVerticalOffsetDp.dp)
-                .systemGestureExclusion()
-                .zIndex(3f),
-            onChar = { char ->
-                when (char) {
-                    '☆' -> drawerOpen = false
-                    '◇' -> scrollToFooter()
-                    else -> jumpTo(char)
-                }
-            },
-        )
+        if (settings.alphabetPosition != AlphabetPosition.HIDDEN) {
+            AlphabetWaveScrubber(
+                chars = scrubberChars,
+                intensity = settings.waveIntensity,
+                hapticsEnabled = settings.hapticsEnabled,
+                hideAtRest = !settings.showAlphabetAtRest,
+                textColor = Color(settings.alphabetColorArgb.toInt()),
+                bubbleColor = if (settings.alphabetBubbleColorArgb == Long.MIN_VALUE) {
+                    null
+                } else {
+                    Color(settings.alphabetBubbleColorArgb.toInt())
+                },
+                fontSizeSp = settings.alphabetFontSizeSp,
+                fontWeight = settings.alphabetFontWeight,
+                bubbleSizeDp = settings.alphabetBubbleSizeDp,
+                bubbleShape = settings.alphabetBubbleShape,
+                onBoost = onBoost,
+                modifier = Modifier
+                    .align(
+                        if (settings.alphabetPosition == AlphabetPosition.LEFT) {
+                            Alignment.CenterStart
+                        } else {
+                            Alignment.CenterEnd
+                        }
+                    )
+                    .padding(
+                        start = if (settings.alphabetPosition == AlphabetPosition.LEFT) {
+                            startInset + ui.alphabetHorizontalPaddingDp.dp
+                        } else 0.dp,
+                        end = if (settings.alphabetPosition == AlphabetPosition.RIGHT) {
+                            endInset + ui.alphabetHorizontalPaddingDp.dp
+                        } else 0.dp,
+                    )
+                    .fillMaxHeight(ui.alphabetHeightPercent)
+                    .offset(y = ui.alphabetVerticalOffsetDp.dp)
+                    .systemGestureExclusion()
+                    .zIndex(3f),
+                onChar = { char ->
+                    when (char) {
+                        '☆' -> drawerOpen = false
+                        '◇' -> scrollToFooter()
+                        else -> jumpTo(char)
+                    }
+                },
+            )
+        }
         LauncherButton(
             style = settings.buttonStyle,
-            onSearch = { searchOpen = true },
+            onOpenDrawer = { drawerOpen = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .zIndex(3f)
@@ -679,18 +864,12 @@ private fun LauncherScreenContent(
         )
     }
 
-    if (searchOpen) {
-        SearchOverlay(
-            apps = visibleApps,
-            repository = repository,
-            iconCache = iconCache,
-            customLabels = settings.customLabels,
-            iconPack = settings.iconPackPackage,
-            themedIcons = settings.themedIcons,
-            launchCounts = settings.launchCounts,
-            recentApps = settings.recentApps,
-            onLaunch = { entry -> openApp(entry) },
-            onDismiss = { searchOpen = false },
+    if (widgetPickerOpen) {
+        WidgetPickerSheet(
+            hostManager = widgetHostManager,
+            settings = settings,
+            onAddWidget = { widget -> addWidget(widget) },
+            onDismiss = { widgetPickerOpen = false },
         )
     }
 
@@ -786,6 +965,7 @@ private fun LauncherScreenContent(
             onWallpaper = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
             },
+            onAddWidget = { widgetPickerOpen = true },
             onDismiss = { homeSheet = false },
         )
     }
@@ -828,8 +1008,9 @@ private fun FavoriteIcon(
     onClick: () -> Unit,
     onSwipeRight: () -> Unit,
     onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
                 .width((settings.favoriteIconSizeDp + 16).dp)
@@ -859,6 +1040,7 @@ private fun FavoriteIcon(
             }
         }
         if (settings.showFavoriteLabels) {
+            Spacer(Modifier.height(settings.favoritesIconLabelGapDp.dp))
             Text(
                 text = settings.customLabels[entry.key] ?: entry.label,
                 color = labelStyle.color,
@@ -891,8 +1073,9 @@ private fun FolderFavorite(
     settings: LauncherSettings,
     labelStyle: TextStyle,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
                 .width((settings.favoriteIconSizeDp + 16).dp)
@@ -936,6 +1119,60 @@ private fun FolderFavorite(
                 style = labelStyle,
             )
         }
+    }
+}
+
+@Composable
+private fun GlassFavoritePill(
+    entry: AppEntry,
+    label: String,
+    repository: AppRepository,
+    iconCache: IconCache,
+    settings: LauncherSettings,
+    notification: dev.cloudly.launcher.notifications.NotificationPreview?,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.08f))
+            .pointerInput(entry.key) {
+                detectTapGestures(onTap = { onClick() }, onLongPress = { onLongPress() })
+            }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(
+            entry = entry,
+            repository = repository,
+            iconCache = iconCache,
+            size = settings.favoriteIconSizeDp.dp,
+            iconPack = settings.iconPackPackage,
+            themedIcons = settings.themedIcons,
+            iconShape = settings.iconShape,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = homeShadow),
+            )
+            notification?.let {
+                Text(
+                    text = listOfNotNull(it.title, it.text).joinToString(": "),
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(16.dp))
     }
 }
 
@@ -1061,7 +1298,7 @@ private fun DrawerSettingsRow(onClick: () -> Unit) {
 }
 
 @Composable
-private fun MindfulPauseDialog(
+internal fun MindfulPauseDialog(
     entry: AppEntry,
     countdown: Int,
     onContinue: () -> Unit,
@@ -1126,7 +1363,7 @@ private fun MindfulPauseDialog(
     }
 }
 
-private fun openNotifications(context: Context) {
+internal fun openNotifications(context: Context) {
     val manager = context.getSystemService(StatusBarManager::class.java) ?: return
     runCatching { manager.javaClass.getMethod("expandNotificationsPanel").invoke(manager) }
 }

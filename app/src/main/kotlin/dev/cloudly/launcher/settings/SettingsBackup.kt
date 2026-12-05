@@ -12,6 +12,8 @@ object SettingsBackup {
 
     fun toJson(settings: LauncherSettings): String = JSONObject().apply {
         put("onboardingCompleted", settings.onboardingCompleted)
+        put("launcherLayoutMode", settings.launcherLayoutMode.name)
+        put("autoDpiEnabled", settings.autoDpiEnabled)
         put("homeMode", settings.homeMode.name)
         put("clockStyle", settings.clockStyle.name)
         put("clockSizeSp", settings.clockSizeSp.toDouble())
@@ -38,12 +40,21 @@ object SettingsBackup {
         put("favoritesAlignment", settings.favoritesAlignment.name)
         put("favoritesTopOffsetDp", settings.favoritesTopOffsetDp)
         put("favoritesSpacingDp", settings.favoritesSpacingDp)
+        put("favoritesHorizontalMarginDp", settings.favoritesHorizontalMarginDp)
+        put("favoritesIconLabelGapDp", settings.favoritesIconLabelGapDp)
+        put("favoritesLayoutStyle", settings.favoritesLayoutStyle.name)
         put("homeVerticalOffsetDp", settings.homeVerticalOffsetDp)
         put("listSpacingDp", settings.listSpacingDp)
         put("listFontSizeSp", settings.listFontSizeSp)
         put("showAlphabetAtRest", settings.showAlphabetAtRest)
+        put("alphabetPosition", settings.alphabetPosition.name)
         put("alphabetHeightPercent", settings.alphabetHeightPercent.toDouble())
         put("alphabetVerticalOffsetDp", settings.alphabetVerticalOffsetDp)
+        put("alphabetHorizontalPaddingDp", settings.alphabetHorizontalPaddingDp)
+        put("alphabetFontSizeSp", settings.alphabetFontSizeSp.toDouble())
+        put("alphabetFontWeight", settings.alphabetFontWeight)
+        put("alphabetBubbleSizeDp", settings.alphabetBubbleSizeDp)
+        put("alphabetBubbleShape", settings.alphabetBubbleShape.name)
         put("waveIntensity", settings.waveIntensity.toDouble())
         put("springStyle", settings.springStyle.name)
         put("hapticsEnabled", settings.hapticsEnabled)
@@ -55,6 +66,24 @@ object SettingsBackup {
         put("gestureDoubleTap", settings.gestureDoubleTap.name)
         put("mediaPlayerEnabled", settings.mediaPlayerEnabled)
         put("notificationPreviews", settings.notificationPreviews)
+        put("supernovaColumns", settings.supernovaColumns)
+        put("supernovaRows", settings.supernovaRows)
+        put("supernovaPageCount", settings.supernovaPageCount)
+        put("supernovaSubgrid", settings.supernovaSubgrid)
+        put("supernovaShowLabels", settings.supernovaShowLabels)
+        put("supernovaLabelFontSizeSp", settings.supernovaLabelFontSizeSp.toDouble())
+        put("supernovaLabelColorArgb", settings.supernovaLabelColorArgb)
+        put("supernovaDockEnabled", settings.supernovaDockEnabled)
+        put("supernovaDockColumns", settings.supernovaDockColumns)
+        put("supernovaDockPages", settings.supernovaDockPages)
+        put("supernovaDockStyle", settings.supernovaDockStyle.name)
+        put("supernovaDrawerColumns", settings.supernovaDrawerColumns)
+        put("supernovaDrawerListMode", settings.supernovaDrawerListMode)
+        put("supernovaDrawerCategories", settings.supernovaDrawerCategories)
+        put("supernovaPageTransition", settings.supernovaPageTransition.name)
+        put("supernovaGridKeys", JSONArray(settings.supernovaGridKeys))
+        put("dockKeys", JSONArray(settings.dockKeys))
+        put("placedWidgets", JSONArray(encodeWidgets(settings.placedWidgets)))
         put("favoriteKeys", JSONArray(settings.favoriteKeys))
         put("favoritesInitialized", settings.favoritesInitialized)
         put("hiddenApps", JSONArray(settings.hiddenApps.toList()))
@@ -74,6 +103,8 @@ object SettingsBackup {
         }
         fallback.copy(
             onboardingCompleted = json.optBoolean("onboardingCompleted", fallback.onboardingCompleted),
+            launcherLayoutMode = json.enumOr("launcherLayoutMode", fallback.launcherLayoutMode),
+            autoDpiEnabled = json.optBoolean("autoDpiEnabled", fallback.autoDpiEnabled),
             homeMode = json.enumOr("homeMode", fallback.homeMode),
             clockStyle = json.enumOr("clockStyle", fallback.clockStyle),
             clockSizeSp = json.optDouble("clockSizeSp", fallback.clockSizeSp.toDouble()).toFloat(),
@@ -100,12 +131,21 @@ object SettingsBackup {
             favoritesAlignment = json.enumOr("favoritesAlignment", fallback.favoritesAlignment),
             favoritesTopOffsetDp = json.optInt("favoritesTopOffsetDp", fallback.favoritesTopOffsetDp),
             favoritesSpacingDp = json.optInt("favoritesSpacingDp", fallback.favoritesSpacingDp),
+            favoritesHorizontalMarginDp = json.optInt("favoritesHorizontalMarginDp", fallback.favoritesHorizontalMarginDp),
+            favoritesIconLabelGapDp = json.optInt("favoritesIconLabelGapDp", fallback.favoritesIconLabelGapDp),
+            favoritesLayoutStyle = json.enumOr("favoritesLayoutStyle", fallback.favoritesLayoutStyle),
             homeVerticalOffsetDp = json.optInt("homeVerticalOffsetDp", fallback.homeVerticalOffsetDp),
             listSpacingDp = json.optInt("listSpacingDp", fallback.listSpacingDp),
             listFontSizeSp = json.optInt("listFontSizeSp", fallback.listFontSizeSp),
             showAlphabetAtRest = json.optBoolean("showAlphabetAtRest", fallback.showAlphabetAtRest),
+            alphabetPosition = json.enumOr("alphabetPosition", fallback.alphabetPosition),
             alphabetHeightPercent = json.optDouble("alphabetHeightPercent", fallback.alphabetHeightPercent.toDouble()).toFloat(),
             alphabetVerticalOffsetDp = json.optInt("alphabetVerticalOffsetDp", fallback.alphabetVerticalOffsetDp),
+            alphabetHorizontalPaddingDp = json.optInt("alphabetHorizontalPaddingDp", fallback.alphabetHorizontalPaddingDp),
+            alphabetFontSizeSp = json.optDouble("alphabetFontSizeSp", fallback.alphabetFontSizeSp.toDouble()).toFloat(),
+            alphabetFontWeight = json.optInt("alphabetFontWeight", fallback.alphabetFontWeight),
+            alphabetBubbleSizeDp = json.optInt("alphabetBubbleSizeDp", fallback.alphabetBubbleSizeDp),
+            alphabetBubbleShape = json.enumOr("alphabetBubbleShape", fallback.alphabetBubbleShape),
             waveIntensity = json.optDouble("waveIntensity", fallback.waveIntensity.toDouble()).toFloat(),
             springStyle = json.enumOr("springStyle", fallback.springStyle),
             hapticsEnabled = json.optBoolean("hapticsEnabled", fallback.hapticsEnabled),
@@ -117,6 +157,28 @@ object SettingsBackup {
             gestureDoubleTap = json.enumOr("gestureDoubleTap", fallback.gestureDoubleTap),
             mediaPlayerEnabled = json.optBoolean("mediaPlayerEnabled", fallback.mediaPlayerEnabled),
             notificationPreviews = json.optBoolean("notificationPreviews", fallback.notificationPreviews),
+            supernovaColumns = json.optInt("supernovaColumns", fallback.supernovaColumns),
+            supernovaRows = json.optInt("supernovaRows", fallback.supernovaRows),
+            supernovaPageCount = json.optInt("supernovaPageCount", fallback.supernovaPageCount),
+            supernovaSubgrid = json.optBoolean("supernovaSubgrid", fallback.supernovaSubgrid),
+            supernovaShowLabels = json.optBoolean("supernovaShowLabels", fallback.supernovaShowLabels),
+            supernovaLabelFontSizeSp = json.optDouble("supernovaLabelFontSizeSp", fallback.supernovaLabelFontSizeSp.toDouble()).toFloat(),
+            supernovaLabelColorArgb = json.optLong("supernovaLabelColorArgb", fallback.supernovaLabelColorArgb),
+            supernovaDockEnabled = json.optBoolean("supernovaDockEnabled", fallback.supernovaDockEnabled),
+            supernovaDockColumns = json.optInt("supernovaDockColumns", fallback.supernovaDockColumns),
+            supernovaDockPages = json.optInt("supernovaDockPages", fallback.supernovaDockPages),
+            supernovaDockStyle = json.enumOr("supernovaDockStyle", fallback.supernovaDockStyle),
+            supernovaDrawerColumns = json.optInt("supernovaDrawerColumns", fallback.supernovaDrawerColumns),
+            supernovaDrawerListMode = json.optBoolean("supernovaDrawerListMode", fallback.supernovaDrawerListMode),
+            supernovaDrawerCategories = json.optBoolean("supernovaDrawerCategories", fallback.supernovaDrawerCategories),
+            supernovaPageTransition = json.enumOr("supernovaPageTransition", fallback.supernovaPageTransition),
+            supernovaGridKeys = if (json.has("supernovaGridKeys")) strings("supernovaGridKeys") else fallback.supernovaGridKeys,
+            dockKeys = if (json.has("dockKeys")) strings("dockKeys") else fallback.dockKeys,
+            placedWidgets = if (json.has("placedWidgets")) {
+                decodeWidgets(json.optJSONArray("placedWidgets")?.toString())
+            } else {
+                fallback.placedWidgets
+            },
             favoriteKeys = if (json.has("favoriteKeys")) strings("favoriteKeys") else fallback.favoriteKeys,
             favoritesInitialized = json.optBoolean("favoritesInitialized", fallback.favoritesInitialized),
             hiddenApps = if (json.has("hiddenApps")) strings("hiddenApps").toSet() else fallback.hiddenApps,

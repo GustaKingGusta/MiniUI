@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.cloudly.launcher.settings.AlphabetBubbleShape
 import kotlinx.coroutines.delay
 import kotlin.math.exp
 
@@ -75,6 +76,10 @@ fun AlphabetWaveScrubber(
     modifier: Modifier = Modifier,
     textColor: Color = Color.White,
     bubbleColor: Color? = null,
+    fontSizeSp: Float = 0f,
+    fontWeight: Int = 700,
+    bubbleSizeDp: Int = 48,
+    bubbleShape: AlphabetBubbleShape = AlphabetBubbleShape.CIRCLE,
     onBoost: () -> Unit = {},
     onChar: (Char) -> Unit,
 ) {
@@ -97,10 +102,11 @@ fun AlphabetWaveScrubber(
     val slotHeightPx = if (chars.isEmpty()) 0f else state.heightPx / chars.size
     val dynamicFontSp = (slotHeightPx / (density.density * density.fontScale) * 0.5f)
         .coerceIn(9f, 13.5f)
+    val resolvedFontSp = if (fontSizeSp > 0f) fontSizeSp else dynamicFontSp
     val labelStyle = TextStyle(
         color = textColor.copy(alpha = 0.94f),
-        fontWeight = FontWeight.Bold,
-        fontSize = dynamicFontSp.sp,
+        fontWeight = FontWeight(fontWeight.coerceIn(100, 900)),
+        fontSize = resolvedFontSp.sp,
         shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 2f), 10f),
     )
     val bubblePaint = remember {
@@ -193,16 +199,37 @@ fun AlphabetWaveScrubber(
             val index = state.indexFor(pointer, chars.size)
             if (index < 0) return@Canvas
             val char = chars[index]
-            val bubble = 48.dp.toPx()
+            val bubble = bubbleSizeDp.dp.toPx()
             val centerX = -32.dp.toPx()
             val centerY = pointer.coerceIn(bubble / 2f, size.height - bubble / 2f)
-            drawCircle(
-                color = resolvedBubble,
-                radius = bubble / 2f,
-                center = Offset(centerX, centerY),
-            )
+            when (bubbleShape) {
+                AlphabetBubbleShape.CIRCLE -> drawCircle(
+                    color = resolvedBubble,
+                    radius = bubble / 2f,
+                    center = Offset(centerX, centerY),
+                )
+                AlphabetBubbleShape.PILL -> {
+                    val width = bubble * 1.2f
+                    val height = bubble * 0.82f
+                    drawRoundRect(
+                        color = resolvedBubble,
+                        topLeft = Offset(centerX - width / 2f, centerY - height / 2f),
+                        size = androidx.compose.ui.geometry.Size(width, height),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(height / 2f),
+                    )
+                }
+                AlphabetBubbleShape.SQUIRCLE -> {
+                    val corner = bubble * 0.3f
+                    drawRoundRect(
+                        color = resolvedBubble,
+                        topLeft = Offset(centerX - bubble / 2f, centerY - bubble / 2f),
+                        size = androidx.compose.ui.geometry.Size(bubble, bubble),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
+                    )
+                }
+            }
             bubblePaint.color = bubbleText.toArgb()
-            bubblePaint.textSize = 20.dp.toPx()
+            bubblePaint.textSize = (bubble * 0.42f).coerceAtLeast(14.dp.toPx())
             drawContext.canvas.nativeCanvas.drawText(
                 char.toString(),
                 centerX,

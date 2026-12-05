@@ -2,12 +2,13 @@
 
 <img src="docs/banner.svg" alt="MiniUI" width="100%">
 
-**Um launcher Android minimalista, rápido e cheio de personalidade.**
+**Um launcher Android minimalista, rápido, 100% offline e cheio de personalidade.**
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM-4285F4?logo=jetpackcompose&logoColor=white)
 ![minSdk](https://img.shields.io/badge/minSdk-33-3DDC84?logo=android&logoColor=white)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2-6EE7B7)
+![100% offline](https://img.shields.io/badge/100%25-offline-6EE7B7)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.3-6EE7B7)
 
 </div>
 
@@ -15,69 +16,74 @@
 
 ## Sobre
 
-**MiniUI** é um launcher pessoal para Android feito em Kotlin com Jetpack Compose. A ideia é simples: uma tela inicial limpa com relógio bonito, favoritos e uma gaveta de apps estilo A-Z com busca poderosa embutida — tudo personalizável, sem anúncios e sem coletar nada.
+**MiniUI** é um launcher pessoal para Android feito em Kotlin com Jetpack Compose. Ele não tem permissão de internet: nada sai do aparelho, não há anúncios, telemetria ou contas.
 
 O projeto é mantido por **GustaKingGusta** e nasceu como uma alternativa enxuta aos launchers cheios de recursos que ninguém usa.
 
 ## Funcionalidades
 
+### Dois estilos de launcher
+- **Vertical** — foco e fluidez: relógio hero, player contextual, favoritos, widgets empilhados e barra alfabética em onda.
+- **Supernova** — grade paginada completa estilo Nova: páginas com transições (deslize, profundidade, cartão, cubo), grade configurável (4-7 colunas × 4-8 linhas), dock com páginas e estilos, pastas, arrastar-e-soltar, gaveta com abas de categorias e visão geral por pinça.
+
+### Widgets nativos do Android
+- Suporte real via `AppWidgetHost`, incluindo fixar widgets de outros apps (WidgetVerse, KWGT, relógios, clima).
+- Seletor nativo agrupado por aplicativo, com prévia.
+- Redimensionar, reordenar e remover com barra flutuante.
+
 ### Tela inicial
-- **Relógio personalizável** — estilos empilhado, horizontal, centralizado ou oculto; tamanho, cor, fonte e alinhamento ajustáveis, com sombra suave para legibilidade sobre qualquer papel de parede.
-- **Favoritos** em grade ou pastas, com alinhamento (início/centro/fim) e tamanho de ícone configuráveis.
-- **Player de mídia** contextual com capa do álbum, barra de progresso, play/pause, próxima/anterior e gesto de arrastar para trocar de faixa.
-- **Assinatura opcional** na tela inicial.
+- **Relógio personalizável** com quatro estilos, tamanho, cores, fontes e alinhamento.
+- **Favoritos** em lista vertical, grade compacta ou pílulas translúcidas.
+- **Player de mídia** com capa, progresso e gestos.
+- **Modo Auto DPI** que calibra tamanhos e espaçamentos para o aparelho (celular compacto, equilibrado, tela grande ou tablet), reativável a qualquer momento.
 
-### Gaveta A-Z e alfabeto
-- Lista alfabética completa com cabeçalhos por letra.
-- **Scrubber lateral com onda** — arraste o alfabeto para pular direto para uma letra, com efeito de onda que reage à proximidade do dedo, háptica por letra e intensidade ajustável.
-- Exclusão de gesto do sistema (até 200 dp) para o arraste não virar "voltar".
-- Acesso às configurações pelo rodapé da gaveta.
+### Alfabeto e gestos
+- Scrubber A-Z com efeito de onda, posição (direita/esquerda/oculta), fonte, peso, tamanho da bolha e formato.
+- Gestos configuráveis: gaveta, widgets, notificações, bloquear tela e trocar de launcher.
+- Exclusão de gesto do sistema para o arraste não virar "voltar".
 
-### Busca
-- **Correspondência difusa (fuzzy)** com ranking por frequência de uso.
-- **Calculadora embutida** — digite uma conta e copie o resultado.
-- **Recentes** em atalhos quando o campo está vazio.
-- Atalhos rápidos para **buscar na Web** e **Play Store** quando há poucos resultados.
-- Layout pensado para uso com uma mão, ancorado acima do teclado.
+### Trocar de launcher
+- Voltar ao launcher original (One UI Home, Pixel Launcher, HyperOS, Moto…) em um toque, direto pela tela de configurações.
 
 ### Personalização
-- **Temas** claro/escuro/automático com cores dinâmicas (Material You) ou paleta própria.
-- **Icon packs** instalados no aparelho + **ícones temáticos Material You** (camada monocromática dos apps com as cores do tema).
-- Formatos de ícone: círculo, squircle ou original.
-- **Fontes** customizadas para relógio e launcher.
-- Papel de parede com **blur** nativo (com fallback de scrim quando o aparelho não suporta).
-- Animações com física ajustável (spring suave, niágara ou elástico).
-- Haptics globais, modo consciente (pausa antes de abrir apps viciantes) e apps ocultos/renomeados.
-- **Backup e restauração** das configurações em JSON.
+- Temas claro/escuro/automático com Material You dinâmico ou paletas próprias.
+- Icon packs + ícones temáticos Material You.
+- Fontes customizadas, haptics, modo consciente, apps ocultos e renomeados.
+- Backup e restauração das configurações em JSON.
 
 ### Desempenho e compatibilidade
-- Cache de ícones adaptativo ao RAM do aparelho (LRU dimensionado pela classe de memória).
-- Boost de taxa de atualização sem trocar a resolução da tela (funciona de 60 Hz a 165 Hz em qualquer fabricante).
+- Cache de ícones adaptativo ao RAM do aparelho.
+- Boost de taxa de atualização sem trocar a resolução da tela (60 Hz a 165 Hz).
 - Insets seguros para notch, punch-hole e barras de gestos.
 - Release com **R8 + shrink de recursos**.
+
+## Privacidade
+
+O MiniUI é **100% offline**: o manifesto remove explicitamente as permissões de internet e de estado de rede, não existem chamadas de rede, WebViews ou URLs externas no código.
 
 ## Arquitetura
 
 ```
 app/src/main/kotlin/dev/cloudly/launcher/
-├── MainActivity.kt            # Activity única, janela edge-to-edge, blur e ciclo de vida
-├── ui/                        # Jetpack Compose
-│   ├── HomeScreen.kt          # Tela inicial + gaveta A-Z + orquestração das telas
+├── MainActivity.kt            # Activity única, edge-to-edge, blur, pin de widgets
+├── ui/
+│   ├── HomeScreen.kt          # Modo Vertical + gaveta A-Z + roteamento
+│   ├── SupernovaHomeScreen.kt # Modo Supernova: páginas, grade, dock, gaveta, pastas
 │   ├── ClockText.kt           # Relógio, data e bateria
-│   ├── AlphabetWaveScrubber.kt# Scrubber alfabético com efeito de onda
-│   ├── SearchOverlay.kt       # Busca fuzzy, calculadora e atalhos
+│   ├── AlphabetWaveScrubber.kt# Scrubber alfabético com onda
+│   ├── WidgetHostContainer.kt # Renderização/edição de widgets (em widgets/)
 │   ├── MediaPill.kt           # Player de mídia flutuante
-│   ├── SettingsScreen.kt      # Tela de configurações completa
-│   ├── AppPopupCard.kt       # Popup contextual de app (long-press)
-│   ├── Interactions.kt        # Modifiers de pressão/háptica
+│   ├── SettingsScreen.kt      # Configurações completas + Auto DPI
+│   ├── AppPopupCard.kt        # Popup contextual glassmorphism
+│   ├── LauncherSwitcherDialog.kt
 │   └── theme/                 # Tema Material 3
-├── settings/                  # LauncherSettings + DataStore + backup JSON
+├── settings/                  # LauncherSettings, DataStore, backup JSON, AutoDpi
+├── widgets/                   # AppWidgetHost, seletor, container
 ├── data/                      # AppRepository, IconCache, IconPackManager
-├── media/                     # Integração com MediaSession (player)
-├── notifications/             # Listener de notificações (preview no popup)
-├── search/                    # FuzzyMatcher e Calculator
-├── s23/                       # Utilitários de display e gestos
-├── launcher/                  # Helper para definir como launcher padrão
+├── media/                     # Integração com MediaSession
+├── notifications/             # Listener de notificações
+├── s23/                       # Display/gestos (genérico para qualquer fabricante)
+├── launcher/                  # Seleção de launcher padrão
 └── accessibility/             # Serviço de acessibilidade (lock screen)
 ```
 
@@ -101,7 +107,6 @@ O APK sai em `app/build/outputs/apk/`. A versão pronta também fica na aba **Re
 
 - Android 13+ (`minSdk 33`), compilado para Android 16 (`compileSdk 36`).
 - Pensado para qualquer fabricante: Samsung, Xiaomi, Motorola, Pixel, Oppo/Realme, Asus, etc.
-- Testado principalmente em Samsung Galaxy (por isso os utilitários em `s23/`, hoje genéricos).
 
 ## Créditos
 
