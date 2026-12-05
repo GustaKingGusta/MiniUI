@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MiniUI</string>
+    <string name="accessibility_label">MiniUI: bloquear tela</string>
+    <string name="accessibility_description">Permite bloquear a tela com dois toques no botão do MiniUI, sem interferir na biometria.</string>
+</resources>
