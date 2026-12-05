@@ -83,6 +83,31 @@ object MiniIcons {
         }
     }
 
+    val Gamepad: ImageVector by lazy {
+        icon("Gamepad") {
+            addPath(
+                pathData = PathData {
+                    moveTo(6f, 8f)
+                    lineTo(18f, 8f)
+                    arcTo(5f, 5f, 0f, false, true, 21.5f, 16f)
+                    arcTo(3f, 3f, 0f, false, true, 16f, 17.5f)
+                    lineTo(8f, 17.5f)
+                    arcTo(3f, 3f, 0f, false, true, 2.5f, 16f)
+                    arcTo(5f, 5f, 0f, false, true, 6f, 8f)
+                    close()
+                    moveTo(7.2f, 11f); lineTo(8.8f, 11f); lineTo(8.8f, 12.6f); lineTo(10.4f, 12.6f)
+                    lineTo(10.4f, 14.2f); lineTo(8.8f, 14.2f); lineTo(8.8f, 15.8f); lineTo(7.2f, 15.8f)
+                    lineTo(7.2f, 14.2f); lineTo(5.6f, 14.2f); lineTo(5.6f, 12.6f); lineTo(7.2f, 12.6f)
+                    close()
+                    circle(15.5f, 12.2f, 1.1f)
+                    circle(17.3f, 14f, 1.1f)
+                },
+                fill = SolidColor(Color.Black),
+                pathFillType = PathFillType.EvenOdd,
+            )
+        }
+    }
+
     val Widgets: ImageVector by lazy {
         icon("Widgets") {
             addPath(

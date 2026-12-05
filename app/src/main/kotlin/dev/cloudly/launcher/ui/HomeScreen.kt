@@ -55,7 +55,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,6 +92,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.cloudly.launcher.R
 import dev.cloudly.launcher.accessibility.LockScreenAccessibilityService
+import dev.cloudly.launcher.arcade.ArcadeScreen
 import dev.cloudly.launcher.data.AppEntry
 import dev.cloudly.launcher.data.AppIcon
 import dev.cloudly.launcher.data.AppRepository
@@ -132,6 +135,7 @@ private sealed interface DrawerItem {
 private sealed interface DrawerFooter {
     data object FoldersHeader : DrawerFooter
     data class Folder(val folder: FavoriteFolder) : DrawerFooter
+    data object Arcade : DrawerFooter
     data object MiniHeader : DrawerFooter
     data object Settings : DrawerFooter
 }
@@ -150,7 +154,20 @@ fun LauncherScreen(
     effectiveScrimAlpha: Float = 0f,
     widgetHostManager: WidgetHostManager,
 ) {
-    CompositionLocalProvider(LocalHapticsEnabled provides settings.hapticsEnabled) {
+    val context = LocalContext.current
+    val soundEngine = remember { dev.cloudly.launcher.audio.SoundEngine(context) }
+    SideEffect {
+        soundEngine.enabled = settings.soundEffectsEnabled
+        soundEngine.profile = settings.soundProfile
+        soundEngine.volume = settings.soundVolume
+    }
+    DisposableEffect(soundEngine) {
+        onDispose { soundEngine.release() }
+    }
+    CompositionLocalProvider(
+        LocalHapticsEnabled provides settings.hapticsEnabled,
+        dev.cloudly.launcher.audio.LocalSoundEngine provides soundEngine,
+    ) {
         LauncherScreenContent(
             apps = apps,
             repository = repository,
@@ -256,6 +273,7 @@ private fun LauncherScreenContent(
                 add(DrawerFooter.FoldersHeader)
                 settings.folders.forEach { add(DrawerFooter.Folder(it)) }
             }
+            add(DrawerFooter.Arcade)
             add(DrawerFooter.MiniHeader)
             add(DrawerFooter.Settings)
         }
@@ -274,6 +292,8 @@ private fun LauncherScreenContent(
     var folderPopup by remember { mutableStateOf<FavoriteFolder?>(null) }
     var mindfulEntry by remember { mutableStateOf<AppEntry?>(null) }
     var mindfulCountdown by remember { mutableIntStateOf(3) }
+    var arcadeOpen by remember { mutableStateOf(false) }
+    val sound = dev.cloudly.launcher.audio.LocalSoundEngine.current
 
     val launcherFont = FontManager.familyFor(settings.launcherFont)
     val clockFont = FontManager.familyFor(settings.clockFont)
@@ -600,6 +620,14 @@ private fun LauncherScreenContent(
                             }
                         }
                     }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .swipeLeftToOpenArcade {
+                                arcadeOpen = true
+                                sound?.playArcadeBlip()
+                            }
+                    ) {
                     when (settings.favoritesLayoutStyle) {
                         FavoritesLayoutStyle.VERTICAL_LIST -> Column(
                             Modifier
@@ -681,6 +709,7 @@ private fun LauncherScreenContent(
                                 )
                             }
                         }
+                    }
                     }
                 }
                 val verticalWidgets = settings.placedWidgets.filter { it.layoutMode == "VERTICAL" }
@@ -773,6 +802,7 @@ private fun LauncherScreenContent(
                             key = when (footer) {
                                 DrawerFooter.FoldersHeader -> "folders-header"
                                 is DrawerFooter.Folder -> "folder-$footerIndex"
+                                DrawerFooter.Arcade -> "mini-arcade"
                                 DrawerFooter.MiniHeader -> "mini-header"
                                 DrawerFooter.Settings -> "mini-settings"
                             },
@@ -783,6 +813,12 @@ private fun LauncherScreenContent(
                                 is DrawerFooter.Folder -> DrawerFolderRow(
                                     folder = footer.folder,
                                     onClick = { folderPopup = footer.folder },
+                                )
+                                DrawerFooter.Arcade -> DrawerArcadeRow(
+                                    onClick = {
+                                        drawerOpen = false
+                                        arcadeOpen = true
+                                    },
                                 )
                                 DrawerFooter.MiniHeader -> DrawerSectionLabel("MiniUI")
                                 DrawerFooter.Settings -> DrawerSettingsRow(
@@ -890,7 +926,24 @@ private fun LauncherScreenContent(
                 settingsOpen = false
                 settingsCategory = null
             },
+            onOpenArcade = {
+                settingsOpen = false
+                settingsCategory = null
+                arcadeOpen = true
+            },
+            onBoost = onBoost,
             initialCategory = settingsCategory,
+        )
+    }
+
+    if (arcadeOpen) {
+        ArcadeScreen(
+            apps = visibleApps,
+            repository = repository,
+            iconCache = iconCache,
+            settings = settings,
+            onUpdate = ::updateSettings,
+            onClose = { arcadeOpen = false },
         )
     }
 
@@ -996,6 +1049,26 @@ private fun LauncherScreenContent(
 }
 
 private fun AppEntry.componentKey(): String = key
+
+private fun Modifier.swipeLeftToOpenArcade(onOpen: () -> Unit): Modifier = pointerInput(onOpen) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var dx = 0f
+        var dy = 0f
+        var released = false
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                released = true
+                break
+            }
+            dx = change.position.x - down.position.x
+            dy = change.position.y - down.position.y
+        }
+        if (released && dx < -96.dp.toPx() && abs(dx) > abs(dy) * 1.5f) onOpen()
+    }
+}
 
 @Composable
 private fun FavoriteIcon(
@@ -1259,6 +1332,43 @@ private fun DrawerFolderRow(folder: FavoriteFolder, onClick: () -> Unit) {
         Text(folder.name, color = Color.White, fontSize = 17.sp)
         Spacer(Modifier.weight(1f))
         Text("${folder.keys.size}", color = Color.White.copy(alpha = 0.4f), fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun DrawerArcadeRow(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+            .bouncyPress(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = MiniIcons.Gamepad,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text("MiniUI Arcade", color = Color.White, fontSize = 17.sp)
+            Text(
+                "Jogos, emuladores e gamepad",
+                color = Color.White.copy(alpha = 0.45f),
+                fontSize = 12.sp,
+            )
+        }
     }
 }
 

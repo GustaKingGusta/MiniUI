@@ -77,10 +77,25 @@ fun ClockText(
     if (style == ClockStyle.HIDDEN) return
 
     var now by remember { mutableStateOf(LocalDateTime.now()) }
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                now = LocalDateTime.now()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
     LaunchedEffect(Unit) {
         while (true) {
+            delay(60_000L - (System.currentTimeMillis() % 60_000L) + 15L)
             now = LocalDateTime.now()
-            delay(1000L * (61 - now.second))
         }
     }
     val battery = rememberBatteryLevel()

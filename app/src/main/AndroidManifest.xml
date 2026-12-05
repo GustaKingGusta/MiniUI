@@ -26,8 +26,17 @@
             <action android:name="com.novalauncher.THEME" />
         </intent>
         <intent>
-            <action android:name="com.teslacoilsw.launcher.THEME" />
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="org.dolphinemu.dolphinemu" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="com.github.stenzek.duckstation" />
+        <package android:name="xyz.aethersx2.android" />
+        <package android:name="org.citra.citra_emu" />
+        <package android:name="com.dsemu.drastic" />
+        <package android:name="com.swordfish.lemuroid" />
     </queries>
 
     <application

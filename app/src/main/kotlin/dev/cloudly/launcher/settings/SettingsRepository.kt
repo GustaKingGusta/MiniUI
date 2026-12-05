@@ -14,10 +14,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,15 +28,26 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var saveJob: kotlinx.coroutines.Job? = null
+    private val _settings = MutableStateFlow(LauncherSettings())
 
-    val settings: StateFlow<LauncherSettings> = dataStore.data
-        .map { it.toSettings() }
-        .stateIn(scope, SharingStarted.Eagerly, LauncherSettings())
+    val settings: StateFlow<LauncherSettings> = _settings.asStateFlow()
+
+    init {
+        scope.launch {
+            _settings.value = dataStore.data.first().toSettings()
+            dataStore.data.collect { preferences ->
+                if (saveJob?.isActive != true) {
+                    _settings.value = preferences.toSettings()
+                }
+            }
+        }
+    }
 
     fun save(value: LauncherSettings) {
+        _settings.value = value
         saveJob?.cancel()
         saveJob = scope.launch {
-            kotlinx.coroutines.delay(90)
+            kotlinx.coroutines.delay(120)
             dataStore.edit { it.fromSettings(value) }
         }
     }
@@ -102,6 +113,15 @@ private object Keys {
     val doubleTap = stringPreferencesKey("double_tap")
     val mediaPlayer = booleanPreferencesKey("media_player")
     val notificationPreviews = booleanPreferencesKey("notification_previews")
+    val soundEffects = booleanPreferencesKey("sound_effects")
+    val soundProfile = stringPreferencesKey("sound_profile")
+    val soundVolume = floatPreferencesKey("sound_volume")
+    val bentoOrder = stringPreferencesKey("bento_order")
+    val arcadeHorizontal = booleanPreferencesKey("arcade_horizontal")
+    val arcadeHud = booleanPreferencesKey("arcade_hud")
+    val arcadePinned = stringSetPreferencesKey("arcade_pinned")
+    val arcadeRomTree = stringPreferencesKey("arcade_rom_tree")
+    val arcadeEmulator = stringPreferencesKey("arcade_emulator")
     val snColumns = intPreferencesKey("sn_columns")
     val snRows = intPreferencesKey("sn_rows")
     val snPages = intPreferencesKey("sn_pages")
@@ -192,6 +212,15 @@ private fun Preferences.toSettings(): LauncherSettings = LauncherSettings(
     gestureDoubleTap = enumOr(Keys.doubleTap, GestureAction.LOCK_SCREEN),
     mediaPlayerEnabled = this[Keys.mediaPlayer] ?: true,
     notificationPreviews = this[Keys.notificationPreviews] ?: false,
+    soundEffectsEnabled = this[Keys.soundEffects] ?: true,
+    soundProfile = enumOr(Keys.soundProfile, SoundProfile.CRISP),
+    soundVolume = this[Keys.soundVolume] ?: 0.65f,
+    bentoCategoryOrder = (this[Keys.bentoOrder] ?: "").split('\u0001').filter { it.isNotBlank() },
+    arcadeHorizontalMode = this[Keys.arcadeHorizontal] ?: true,
+    arcadeShowHud = this[Keys.arcadeHud] ?: true,
+    arcadePinnedGames = this[Keys.arcadePinned] ?: emptySet(),
+    arcadeRomTreeUri = this[Keys.arcadeRomTree]?.takeIf { it.isNotBlank() },
+    arcadePreferredEmulator = this[Keys.arcadeEmulator]?.takeIf { it.isNotBlank() },
     supernovaColumns = this[Keys.snColumns] ?: 4,
     supernovaRows = this[Keys.snRows] ?: 6,
     supernovaPageCount = this[Keys.snPages] ?: 1,
@@ -277,6 +306,15 @@ private fun androidx.datastore.preferences.core.MutablePreferences.fromSettings(
     this[Keys.doubleTap] = value.gestureDoubleTap.name
     this[Keys.mediaPlayer] = value.mediaPlayerEnabled
     this[Keys.notificationPreviews] = value.notificationPreviews
+    this[Keys.soundEffects] = value.soundEffectsEnabled
+    this[Keys.soundProfile] = value.soundProfile.name
+    this[Keys.soundVolume] = value.soundVolume
+    this[Keys.bentoOrder] = value.bentoCategoryOrder.joinToString("\u0001")
+    this[Keys.arcadeHorizontal] = value.arcadeHorizontalMode
+    this[Keys.arcadeHud] = value.arcadeShowHud
+    this[Keys.arcadePinned] = value.arcadePinnedGames
+    this[Keys.arcadeRomTree] = value.arcadeRomTreeUri ?: ""
+    this[Keys.arcadeEmulator] = value.arcadePreferredEmulator ?: ""
     this[Keys.snColumns] = value.supernovaColumns
     this[Keys.snRows] = value.supernovaRows
     this[Keys.snPages] = value.supernovaPageCount

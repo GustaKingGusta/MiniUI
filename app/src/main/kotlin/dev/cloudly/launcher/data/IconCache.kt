@@ -51,6 +51,10 @@ class IconCache(maxBytes: Int = 8 * 1024 * 1024) {
     fun clear() {
         cache.evictAll()
     }
+
+    fun trimToHalf() {
+        cache.trimToSize(cache.maxSize() / 2)
+    }
 }
 
 fun Drawable.renderToBitmap(sizePx: Int): Bitmap {

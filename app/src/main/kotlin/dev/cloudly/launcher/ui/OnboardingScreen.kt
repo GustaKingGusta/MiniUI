@@ -36,6 +36,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,6 +81,7 @@ fun OnboardingScreen(
     var selected by remember { mutableStateOf(settings.favoriteKeys) }
     var layoutMode by rememberSaveable { mutableStateOf(settings.launcherLayoutMode) }
     var autoDpi by rememberSaveable { mutableStateOf(settings.autoDpiEnabled) }
+    var shockwave by remember { mutableIntStateOf(0) }
     val filtered = remember(apps, query) {
         if (query.isBlank()) apps
         else apps.filter { it.label.contains(query, ignoreCase = true) }
@@ -87,6 +89,7 @@ fun OnboardingScreen(
 
     BackHandler(enabled = step > 0) { step-- }
 
+    Box(Modifier.fillMaxSize()) {
     Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -99,7 +102,10 @@ fun OnboardingScreen(
                 0 -> WelcomeStep(onStart = { step = 1 })
                 1 -> LayoutStep(
                     selected = layoutMode,
-                    onSelect = { layoutMode = it },
+                    onSelect = {
+                        layoutMode = it
+                        shockwave++
+                    },
                     onContinue = { step = 2 },
                 )
                 2 -> DpiStep(
@@ -139,6 +145,8 @@ fun OnboardingScreen(
             StepDots(step)
             Spacer(Modifier.height(18.dp))
         }
+    }
+        LauncherChoiceShockwave(trigger = shockwave, modifier = Modifier.fillMaxSize())
     }
 }
 

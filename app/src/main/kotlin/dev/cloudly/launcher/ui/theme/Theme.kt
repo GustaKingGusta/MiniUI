@@ -1,5 +1,6 @@
 package dev.cloudly.launcher.ui.theme
 
+import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -12,7 +13,16 @@ import dev.cloudly.launcher.settings.ThemeChoice
 fun LauncherTheme(choice: ThemeChoice = ThemeChoice.MATERIAL_YOU, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val base = when (choice) {
-        ThemeChoice.MATERIAL_YOU -> dynamicDarkColorScheme(context)
+        ThemeChoice.MATERIAL_YOU -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dynamicDarkColorScheme(context)
+        } else {
+            darkColorScheme(
+                primary = Color(0xFFD0BCFF),
+                onPrimary = Color(0xFF381E72),
+                primaryContainer = Color(0xFF4F378B),
+                onPrimaryContainer = Color(0xFFEADDFF),
+            )
+        }
         ThemeChoice.LAVENDER -> darkColorScheme(
             primary = Color(0xFFD0BCFF),
             onPrimary = Color(0xFF381E72),

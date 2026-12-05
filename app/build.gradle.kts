@@ -10,10 +10,10 @@ android {
 
     defaultConfig {
         applicationId = "dev.cloudly.launcher"
-        minSdk = 33
+        minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 20
+        versionName = "2.0"
     }
 
     buildTypes {

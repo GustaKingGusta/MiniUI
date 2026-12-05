@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.os.Build
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.DisposableEffect
@@ -42,6 +43,7 @@ fun Modifier.systemGestureExclusion(focusY: Float = Float.NaN): Modifier = compo
     val fixedFocusY = focusY
 
     fun updateRects() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val height = frame.heightPx
         if (height <= 0f) return
         val rectHeight = min(height, maxHeightPx)
@@ -63,7 +65,11 @@ fun Modifier.systemGestureExclusion(focusY: Float = Float.NaN): Modifier = compo
     }
 
     DisposableEffect(view) {
-        onDispose { view.systemGestureExclusionRects = emptyList() }
+        onDispose {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                view.systemGestureExclusionRects = emptyList()
+            }
+        }
     }
 
     this

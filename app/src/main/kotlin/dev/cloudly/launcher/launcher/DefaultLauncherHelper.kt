@@ -5,6 +5,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 
@@ -17,17 +18,42 @@ data class InstalledLauncher(
 class DefaultLauncherHelper(private val activity: Activity) {
 
     private val roleManager: RoleManager?
-        get() = activity.getSystemService(RoleManager::class.java)
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            activity.getSystemService(RoleManager::class.java)
+        } else {
+            null
+        }
 
-    fun isDefault(): Boolean = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) ?: false
+    fun isDefault(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = roleManager
+            if (manager != null) return manager.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        val resolved = activity.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )
+        return resolved?.activityInfo?.packageName == activity.packageName
+    }
 
     fun request(launcher: ActivityResultLauncher<Intent>) {
-        val manager = roleManager ?: return
-        if (manager.isRoleHeld(RoleManager.ROLE_HOME)) return
-        val intent =
-            if (manager.isRoleAvailable(RoleManager.ROLE_HOME)) manager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-            else Intent(Settings.ACTION_HOME_SETTINGS)
-        runCatching { launcher.launch(intent) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = roleManager
+            if (manager != null && manager.isRoleHeld(RoleManager.ROLE_HOME)) return
+            val intent = if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                manager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+            } else {
+                Intent(Settings.ACTION_HOME_SETTINGS)
+            }
+            runCatching { launcher.launch(intent) }
+            return
+        }
+        runCatching { launcher.launch(Intent(Settings.ACTION_HOME_SETTINGS)) }
+            .onFailure {
+                runCatching {
+                    launcher.launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                }
+            }
     }
 
     fun otherLaunchers(): List<InstalledLauncher> = getOtherLaunchers(activity)
@@ -61,14 +87,24 @@ class DefaultLauncherHelper(private val activity: Activity) {
                     Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             }.onFailure {
-                val roleManager = context.getSystemService(RoleManager::class.java)
-                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                    runCatching {
-                        context.startActivity(
-                            roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val roleManager = context.getSystemService(RoleManager::class.java)
+                    if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                        runCatching {
+                            context.startActivity(
+                                roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                        return@onFailure
                     }
+                }
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_HOME)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
                 }
             }
         }

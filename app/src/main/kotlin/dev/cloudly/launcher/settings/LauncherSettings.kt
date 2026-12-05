@@ -106,6 +106,13 @@ enum class DockStyle(val label: String) {
     FULL_WIDTH("Barra full-width"),
 }
 
+enum class SoundProfile(val label: String) {
+    CRISP("Nítido"),
+    SOFT_POP("Pop suave"),
+    ARCADE_8BIT("Arcade 8-bit"),
+    MUTED("Silencioso"),
+}
+
 @Immutable
 data class FavoriteFolder(
     val name: String,
@@ -169,6 +176,15 @@ data class LauncherSettings(
     val gestureDoubleTap: GestureAction = GestureAction.LOCK_SCREEN,
     val mediaPlayerEnabled: Boolean = true,
     val notificationPreviews: Boolean = false,
+    val soundEffectsEnabled: Boolean = true,
+    val soundProfile: SoundProfile = SoundProfile.CRISP,
+    val soundVolume: Float = 0.65f,
+    val bentoCategoryOrder: List<String> = emptyList(),
+    val arcadeHorizontalMode: Boolean = true,
+    val arcadeShowHud: Boolean = true,
+    val arcadePinnedGames: Set<String> = emptySet(),
+    val arcadeRomTreeUri: String? = null,
+    val arcadePreferredEmulator: String? = null,
     val supernovaColumns: Int = 4,
     val supernovaRows: Int = 6,
     val supernovaPageCount: Int = 1,

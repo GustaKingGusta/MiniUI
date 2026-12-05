@@ -54,6 +54,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -102,7 +103,7 @@ import dev.cloudly.launcher.settings.decodeFolders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class SettingsCategory(
+internal enum class SettingsCategory(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
@@ -152,9 +153,14 @@ fun SettingsScreen(
     onRequestDefault: () -> Unit,
     onBack: () -> Unit,
     onRestartOnboarding: () -> Unit,
+    onOpenArcade: () -> Unit = {},
+    onBoost: () -> Unit = {},
     initialCategory: String? = null,
 ) {
     val context = LocalContext.current
+    val soundEngine = dev.cloudly.launcher.audio.LocalSoundEngine.current
+    var shockwave by remember { mutableIntStateOf(0) }
+    var reorderBento by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var categoryName by rememberSaveable { mutableStateOf(initialCategory) }
     var preview by remember { mutableStateOf(settings) }
@@ -537,6 +543,42 @@ fun SettingsScreen(
                         { "${(it * 100).toInt()}%" },
                     ) { value -> update { it.copy(scrimAlpha = value) } }
                 }
+                if (matchesQuery(fullQuery, "Perfil de som")) item {
+                    SettingsChoice(
+                        "Perfil de som",
+                        dev.cloudly.launcher.settings.SoundProfile.entries,
+                        preview.soundProfile,
+                        fullQuery,
+                        { it.label },
+                    ) { value ->
+                        update { it.copy(soundProfile = value) }
+                        soundEngine?.profile = value
+                        soundEngine?.playTap()
+                    }
+                }
+                if (matchesQuery(fullQuery, "Volume dos efeitos sonoros")) item {
+                    SettingsSlider(
+                        "Volume dos efeitos sonoros",
+                        preview.soundVolume,
+                        0f..1f,
+                        fullQuery,
+                        { "${(it * 100).toInt()}%" },
+                    ) { value ->
+                        update { it.copy(soundVolume = value) }
+                        soundEngine?.volume = value
+                    }
+                }
+                if (matchesQuery(fullQuery, "Efeitos sonoros")) item {
+                    SettingsToggle(
+                        "Efeitos sonoros",
+                        preview.soundEffectsEnabled,
+                        fullQuery,
+                        subtitle = "Cliques, pops e sons do Arcade",
+                    ) { value ->
+                        update { it.copy(soundEffectsEnabled = value) }
+                        if (value) soundEngine?.playPop()
+                    }
+                }
                 if (matchesQuery(fullQuery, "Desfoque do wallpaper")) item {
                     SettingsSlider(
                         "Desfoque do wallpaper",
@@ -878,6 +920,7 @@ fun SettingsScreen(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -937,14 +980,31 @@ fun SettingsScreen(
             ) {
                 val active = category
                 if (active == null && query.isBlank()) {
-                    item { CreatorCard(isDefaultLauncher, onRequestDefault) }
-                    item { Spacer(Modifier.height(10.dp)) }
-                    SettingsCategory.entries.forEach { entry ->
-                        item(key = entry.name) {
-                            SettingsCard(entry.icon, entry.title, entry.subtitle) {
-                                categoryName = entry.name
-                            }
-                        }
+                    item { OrionHeader(isDefaultLauncher, onRequestDefault) }
+                    item {
+                        OrionQuickToggles(
+                            settings = preview,
+                            update = ::update,
+                            onOpenArcade = onOpenArcade,
+                            onSwitchLauncher = { showLauncherSwitcher = true },
+                            onShockwave = { shockwave++ },
+                        )
+                    }
+                    item {
+                        OrionBentoGrid(
+                            order = bentoOrder(preview),
+                            reorderMode = reorderBento,
+                            onToggleReorder = { reorderBento = !reorderBento },
+                            onOpen = { key -> if (key == "ARCADE") onOpenArcade() else categoryName = key },
+                            onReorder = { from, to ->
+                                val list = bentoOrder(preview).toMutableList()
+                                if (from in list.indices && to in list.indices) {
+                                    val item = list.removeAt(from)
+                                    list.add(to, item)
+                                    update { it.copy(bentoCategoryOrder = list) }
+                                }
+                            },
+                        )
                     }
                     item { CreatorFooter() }
                 } else if (active == null) {
@@ -969,6 +1029,12 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+        LauncherChoiceShockwave(
+            trigger = shockwave,
+            modifier = Modifier.fillMaxSize(),
+            onBoost = onBoost,
+        )
     }
 
     if (showHidden) {
@@ -1325,6 +1391,12 @@ private fun applyColor(
         ColorTarget.ALPHABET -> settings.copy(alphabetColorArgb = argb)
         ColorTarget.ALPHABET_BUBBLE -> settings.copy(alphabetBubbleColorArgb = argb)
     }
+}
+
+private fun bentoOrder(settings: LauncherSettings): List<String> {
+    val defaults = SettingsCategory.entries.map { it.name } + "ARCADE"
+    val saved = settings.bentoCategoryOrder.filter { it in defaults }
+    return saved + defaults.filter { it !in saved }
 }
 
 @Composable

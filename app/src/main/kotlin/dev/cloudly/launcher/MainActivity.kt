@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -75,8 +76,12 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        crossWindowBlurEnabled = windowManager.isCrossWindowBlurEnabled
-        windowManager.addCrossWindowBlurEnabledListener(blurListener)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            crossWindowBlurEnabled = windowManager.isCrossWindowBlurEnabled
+            windowManager.addCrossWindowBlurEnabledListener(blurListener)
+        } else {
+            crossWindowBlurEnabled = false
+        }
 
         displayController = DisplayRefreshController(this)
         settingsRepository = SettingsRepository(applicationContext.miniUIDataStore)
@@ -129,6 +134,7 @@ class MainActivity : ComponentActivity() {
     private fun applyWallpaperBlur(radiusPx: Int) {
         if (radiusPx == currentBlurRadius) return
         currentBlurRadius = radiusPx
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         try {
             if (radiusPx <= 0) {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -186,13 +192,19 @@ class MainActivity : ComponentActivity() {
         settingsRepository.save(settings.copy(placedWidgets = settings.placedWidgets + widget))
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) iconCache.clear()
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> iconCache.clear()
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> iconCache.trimToHalf()
+        }
     }
 
     override fun onDestroy() {
-        runCatching { windowManager.removeCrossWindowBlurEnabledListener(blurListener) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { windowManager.removeCrossWindowBlurEnabledListener(blurListener) }
+        }
         mediaHelper.stop()
         repository.stop()
         displayController.destroy()

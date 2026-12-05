@@ -43,6 +43,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import dev.cloudly.launcher.accessibility.LockScreenAccessibilityService
+import dev.cloudly.launcher.arcade.ArcadeScreen
 import dev.cloudly.launcher.data.AppEntry
 import dev.cloudly.launcher.data.AppIcon
 import dev.cloudly.launcher.data.AppRepository
@@ -168,6 +170,7 @@ fun SupernovaHomeScreen(
     var mindfulEntry by remember { mutableStateOf<AppEntry?>(null) }
     var mindfulCountdown by remember { mutableIntStateOf(3) }
     var drawerTab by rememberSaveable { mutableStateOf(DrawerTab.ALL) }
+    var arcadeOpen by remember { mutableStateOf(false) }
     var drawerListMode by rememberSaveable { mutableStateOf(settings.supernovaDrawerListMode) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
@@ -484,6 +487,10 @@ fun SupernovaHomeScreen(
                     settingsCategory = null
                     settingsOpen = true
                 },
+                onOpenArcade = {
+                    drawerOpen = false
+                    arcadeOpen = true
+                },
             )
         }
 
@@ -565,7 +572,24 @@ fun SupernovaHomeScreen(
                 settingsOpen = false
                 settingsCategory = null
             },
+            onOpenArcade = {
+                settingsOpen = false
+                settingsCategory = null
+                arcadeOpen = true
+            },
+            onBoost = onBoost,
             initialCategory = settingsCategory,
+        )
+    }
+
+    if (arcadeOpen) {
+        ArcadeScreen(
+            apps = visibleApps,
+            repository = repository,
+            iconCache = iconCache,
+            settings = settings,
+            onUpdate = { block -> update(block) },
+            onClose = { arcadeOpen = false },
         )
     }
 
@@ -977,6 +1001,7 @@ private fun SupernovaDrawer(
     onOpenApp: (AppEntry) -> Unit,
     onLongPressApp: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenArcade: () -> Unit,
 ) {
     val filtered = remember(apps, tab) {
         when (tab) {
@@ -1091,6 +1116,41 @@ private fun SupernovaDrawer(
                             )
                         }
                     }
+                    item(key = "arcade") {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                .clickable(onClick = onOpenArcade)
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    MiniIcons.Gamepad,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column {
+                                Text("MiniUI Arcade", color = Color.White, fontSize = 16.sp)
+                                Text(
+                                    "Jogos, emuladores e gamepad",
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                    }
                     item(key = "settings") {
                         Row(
                             Modifier
@@ -1197,6 +1257,21 @@ private fun SupernovaDrawer(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp),
                         )
+                    }
+                }
+                item(key = "arcade-grid", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                            .clickable(onClick = onOpenArcade)
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("MiniUI Arcade", color = Color.White, fontSize = 15.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("▸", color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 item(key = "settings-grid", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {

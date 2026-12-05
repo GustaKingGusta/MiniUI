@@ -128,6 +128,7 @@ internal fun SettingsToggle(
     onChange: (Boolean) -> Unit,
 ) {
     if (!matchesQuery(query, title)) return
+    val soundEngine = dev.cloudly.launcher.audio.LocalSoundEngine.current
     GroupedCard {
         Row(
             Modifier
@@ -139,7 +140,13 @@ internal fun SettingsToggle(
                 Text(title, color = Color.White, fontSize = 15.sp)
                 subtitle?.let { Text(it, color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp) }
             }
-            Switch(checked = checked, onCheckedChange = onChange)
+            Switch(
+                checked = checked,
+                onCheckedChange = {
+                    soundEngine?.playPop()
+                    onChange(it)
+                },
+            )
         }
     }
 }
@@ -155,6 +162,7 @@ internal fun <T> SettingsChoice(
     onSelect: (T) -> Unit,
 ) {
     if (!matchesQuery(query, title)) return
+    val soundEngine = dev.cloudly.launcher.audio.LocalSoundEngine.current
     GroupedCard {
         Column(
             Modifier
@@ -167,7 +175,10 @@ internal fun <T> SettingsChoice(
                 options.forEach { option ->
                     FilterChip(
                         selected = option == selected,
-                        onClick = { onSelect(option) },
+                        onClick = {
+                            soundEngine?.playPop()
+                            onSelect(option)
+                        },
                         label = { Text(label(option), fontSize = 12.sp, maxLines = 1) },
                     )
                 }
@@ -302,7 +313,7 @@ internal fun CreatorCard(
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("MiniUI v1.3", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("MiniUI v2.0", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Criado por GustaKingGusta", color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
             }
         }
@@ -343,7 +354,7 @@ internal fun CreatorFooter() {
             .padding(top = 28.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("MiniUI v1.3", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+        Text("MiniUI v2.0", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
         Text("Criado por GustaKingGusta", color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp)
     }
 }

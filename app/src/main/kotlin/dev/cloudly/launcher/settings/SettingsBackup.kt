@@ -66,6 +66,15 @@ object SettingsBackup {
         put("gestureDoubleTap", settings.gestureDoubleTap.name)
         put("mediaPlayerEnabled", settings.mediaPlayerEnabled)
         put("notificationPreviews", settings.notificationPreviews)
+        put("soundEffectsEnabled", settings.soundEffectsEnabled)
+        put("soundProfile", settings.soundProfile.name)
+        put("soundVolume", settings.soundVolume.toDouble())
+        put("bentoCategoryOrder", JSONArray(settings.bentoCategoryOrder))
+        put("arcadeHorizontalMode", settings.arcadeHorizontalMode)
+        put("arcadeShowHud", settings.arcadeShowHud)
+        put("arcadePinnedGames", JSONArray(settings.arcadePinnedGames.toList()))
+        put("arcadeRomTreeUri", settings.arcadeRomTreeUri ?: JSONObject.NULL)
+        put("arcadePreferredEmulator", settings.arcadePreferredEmulator ?: JSONObject.NULL)
         put("supernovaColumns", settings.supernovaColumns)
         put("supernovaRows", settings.supernovaRows)
         put("supernovaPageCount", settings.supernovaPageCount)
@@ -157,6 +166,20 @@ object SettingsBackup {
             gestureDoubleTap = json.enumOr("gestureDoubleTap", fallback.gestureDoubleTap),
             mediaPlayerEnabled = json.optBoolean("mediaPlayerEnabled", fallback.mediaPlayerEnabled),
             notificationPreviews = json.optBoolean("notificationPreviews", fallback.notificationPreviews),
+            soundEffectsEnabled = json.optBoolean("soundEffectsEnabled", fallback.soundEffectsEnabled),
+            soundProfile = json.enumOr("soundProfile", fallback.soundProfile),
+            soundVolume = json.optDouble("soundVolume", fallback.soundVolume.toDouble()).toFloat(),
+            bentoCategoryOrder = if (json.has("bentoCategoryOrder")) strings("bentoCategoryOrder")
+                else fallback.bentoCategoryOrder,
+            arcadeHorizontalMode = json.optBoolean("arcadeHorizontalMode", fallback.arcadeHorizontalMode),
+            arcadeShowHud = json.optBoolean("arcadeShowHud", fallback.arcadeShowHud),
+            arcadePinnedGames = if (json.has("arcadePinnedGames")) strings("arcadePinnedGames").toSet()
+                else fallback.arcadePinnedGames,
+            arcadeRomTreeUri = if (json.isNull("arcadeRomTreeUri")) fallback.arcadeRomTreeUri
+                else json.optString("arcadeRomTreeUri").takeIf { it.isNotBlank() } ?: fallback.arcadeRomTreeUri,
+            arcadePreferredEmulator = if (json.isNull("arcadePreferredEmulator")) fallback.arcadePreferredEmulator
+                else json.optString("arcadePreferredEmulator").takeIf { it.isNotBlank() }
+                    ?: fallback.arcadePreferredEmulator,
             supernovaColumns = json.optInt("supernovaColumns", fallback.supernovaColumns),
             supernovaRows = json.optInt("supernovaRows", fallback.supernovaRows),
             supernovaPageCount = json.optInt("supernovaPageCount", fallback.supernovaPageCount),

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import dev.cloudly.launcher.audio.LocalSoundEngine
 
 val LocalHapticsEnabled = compositionLocalOf { true }
 
@@ -26,6 +27,7 @@ fun Modifier.bouncyPress(
     var pressed by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val soundEngine = LocalSoundEngine.current
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.95f else 1f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
@@ -42,6 +44,7 @@ fun Modifier.bouncyPress(
                 detectTapGestures(
                     onPress = {
                         pressed = true
+                        soundEngine?.playTap()
                         if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         tryAwaitRelease()
                         pressed = false

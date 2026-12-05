@@ -8,7 +8,7 @@
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM-4285F4?logo=jetpackcompose&logoColor=white)
 ![minSdk](https://img.shields.io/badge/minSdk-33-3DDC84?logo=android&logoColor=white)
 ![100% offline](https://img.shields.io/badge/100%25-offline-6EE7B7)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.3-6EE7B7)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-2.0-6EE7B7)
 
 </div>
 
@@ -25,6 +25,15 @@ O projeto é mantido por **GustaKingGusta** e nasceu como uma alternativa enxuta
 ### Dois estilos de launcher
 - **Vertical** — foco e fluidez: relógio hero, player contextual, favoritos, widgets empilhados e barra alfabética em onda.
 - **Supernova** — grade paginada completa estilo Nova: páginas com transições (deslize, profundidade, cartão, cubo), grade configurável (4-7 colunas × 4-8 linhas), dock com páginas e estilos, pastas, arrastar-e-soltar, gaveta com abas de categorias e visão geral por pinça.
+
+### MiniUI Arcade / Gamedeck
+- Hub gamer completo: biblioteca de jogos, detecção de emuladores e ROMs via SAF.
+- Layout console (horizontal) ou handheld (vertical), HUD de hardware (bateria, temperatura, RAM, status térmico).
+- Suporte a gamepad (D-pad, analógicos, botões) com testador interativo.
+
+### Som e movimento
+- **Motor de áudio procedural**: sons gerados em RAM (sem arquivos de áudio), com perfis Nítido, Pop suave, Arcade 8-bit e Silencioso, volume ajustável.
+- **Motion Engine 120Hz**: alongamento elástico ao toque, varredura cromática de borda e onda de choque ao trocar de estilo.
 
 ### Widgets nativos do Android
 - Suporte real via `AppWidgetHost`, incluindo fixar widgets de outros apps (WidgetVerse, KWGT, relógios, clima).
@@ -79,6 +88,8 @@ app/src/main/kotlin/dev/cloudly/launcher/
 │   └── theme/                 # Tema Material 3
 ├── settings/                  # LauncherSettings, DataStore, backup JSON, AutoDpi
 ├── widgets/                   # AppWidgetHost, seletor, container
+├── arcade/                    # MiniUI Arcade: jogos, ROMs, HUD, gamepad
+├── audio/                     # Motor de som procedural (PCM em RAM)
 ├── data/                      # AppRepository, IconCache, IconPackManager
 ├── media/                     # Integração com MediaSession
 ├── notifications/             # Listener de notificações
@@ -105,7 +116,7 @@ O APK sai em `app/build/outputs/apk/`. A versão pronta também fica na aba **Re
 
 ## Compatibilidade
 
-- Android 13+ (`minSdk 33`), compilado para Android 16 (`compileSdk 36`).
+- Android 8.0+ (`minSdk 26`), compilado para Android 16 (`compileSdk 36`).
 - Pensado para qualquer fabricante: Samsung, Xiaomi, Motorola, Pixel, Oppo/Realme, Asus, etc.
 
 ## Créditos
