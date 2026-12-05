@@ -85,17 +85,17 @@ As configurações são persistidas em **DataStore** (`SettingsRepository`) e es
 
 ## Como compilar
 
-Requisitos: **JDK 17**, **Android SDK 36** e **Gradle 8.13**.
+Requisitos: **JDK 17** e **Android SDK 36** (o Gradle vem pelo wrapper).
 
 ```bash
 # debug
-gradle :app:assembleDebug
+./gradlew :app:assembleDebug
 
 # release otimizado (R8 + shrink)
-gradle :app:assembleRelease
+./gradlew :app:assembleRelease
 ```
 
-O APK sai em `app/build/outputs/apk/`.
+O APK sai em `app/build/outputs/apk/`. A versão pronta também fica na aba **Releases**.
 
 ## Compatibilidade
 
